@@ -18,11 +18,11 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
   <!-- App stylesheet -->
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261018c">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261122a">
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v5') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v6') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -144,17 +144,17 @@
         <div id="devSelector" class="dev-selector" hidden>
           <p class="dev-note">Select a seeded officer profile to prefill credentials.</p>
           <div class="demo-pills">
-            <button type="button" class="demo-pill" onclick="fillCredentials('POLICE-101', 'Inspector Rajesh Kumar (Central)')">
+            <button type="button" class="demo-pill" onclick="fillCredentials('POLICE-101', 'Inspector Rajesh Kumar (Poonamallee)')">
               <strong>POLICE-101</strong>
-              <span>Insp. Rajesh Kumar — Central</span>
+              <span>Insp. Rajesh Kumar — Poonamallee</span>
             </button>
-            <button type="button" class="demo-pill" onclick="fillCredentials('POLICE-102', 'SI Vikram Singh (MG Road Sector)')">
+            <button type="button" class="demo-pill" onclick="fillCredentials('POLICE-102', 'SI Vikram Singh (Poonamallee High Rd)')">
               <strong>POLICE-102</strong>
-              <span>SI Vikram Singh — MG Road</span>
+              <span>SI Vikram Singh — Poonamallee</span>
             </button>
-            <button type="button" class="demo-pill" onclick="fillCredentials('POLICE-103', 'HC Anita Sharma (Ring Road Outpost)')">
+            <button type="button" class="demo-pill" onclick="fillCredentials('POLICE-103', 'HC Anita Sharma (Outer Ring Rd)')">
               <strong>POLICE-103</strong>
-              <span>HC Anita Sharma — Ring Road</span>
+              <span>HC Anita Sharma — Outer Ring Rd</span>
             </button>
           </div>
         </div>
@@ -218,7 +218,7 @@
       <div class="sim-controls-panel">
         <div class="sim-controls-label">Simulated post (testing only)</div>
         <div class="sim-btn-row">
-          <button type="button" class="sim-btn" onclick="setPresetPosition('origin')">Origin (MG Rd)</button>
+          <button type="button" class="sim-btn" onclick="setPresetPosition('origin')">Origin (Poonamallee)</button>
           <button type="button" class="sim-btn" onclick="setPresetPosition('ahead')">1 km North</button>
           <button type="button" class="sim-btn" onclick="setPresetPosition('behind')">1 km South</button>
         </div>
@@ -276,7 +276,7 @@
       <!-- Sender active status (shown after dispatch) -->
       <div id="senderActiveStatus" class="sender-status-widget" style="display:none;" role="status">
         <div class="live-ack-counter">
-          <span>Ambulance active on <strong id="senderRoadLabel">MG Road</strong></span>
+          <span>Ambulance active on <strong id="senderRoadLabel">Poonamallee High Road</strong></span>
           <span id="senderAckCounter" class="counter-tag">0 / 0 acked</span>
         </div>
         <div class="sender-roads-line">
@@ -342,7 +342,7 @@
 
         <div class="field-group">
           <label class="field-label" for="ambulancePlateInput">Vehicle plate / unit ID (optional)</label>
-          <input type="text" id="ambulancePlateInput" class="field-input" placeholder="e.g. KA-01-EA-108">
+          <input type="text" id="ambulancePlateInput" class="field-input" placeholder="e.g. TN-12-EA-108">
         </div>
       </div>
 
@@ -392,11 +392,11 @@
       </div>
       <div class="siren-row">
         <span class="siren-row-label">Badge</span>
-        <span id="alertSenderBadge" class="siren-row-val">TR-901 — Central</span>
+        <span id="alertSenderBadge" class="siren-row-val">TR-901 — Poonamallee</span>
       </div>
       <div class="siren-row">
         <span class="siren-row-label">Road</span>
-        <span id="alertRoadName" class="siren-row-val">MG Road Corridor</span>
+        <span id="alertRoadName" class="siren-row-val">Poonamallee Trunk Road Corridor</span>
       </div>
       <div class="siren-row">
         <span class="siren-row-label">Heading</span>
@@ -408,7 +408,7 @@
     <div class="siren-junctions">
       <div class="siren-junctions-label">Junctions to clear</div>
       <div id="alertConnectingRoadsList" class="connecting-roads-badge-list">
-        <span class="connecting-road-badge">MG Road Flyover</span>
+        <span class="connecting-road-badge">Poonamallee Bypass</span>
       </div>
     </div>
 
@@ -585,10 +585,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
-  <script src="/js/audio-siren.js?v=20261018c"></script>
-  <script src="/js/clearpath-app.js?v=20261018c"></script>
-  <script src="/js/login-canvas.js?v=20261018c"></script>
-  <script src="/js/ui-extras.js?v=20261018c"></script>
-  <script src="/js/civilian-app.js?v=20261018c"></script>
+  <script src="/js/audio-siren.js?v=20261122a"></script>
+  <script src="/js/clearpath-app.js?v=20261122a"></script>
+  <script src="/js/login-canvas.js?v=20261122a"></script>
+  <script src="/js/ui-extras.js?v=20261122a"></script>
+  <script src="/js/civilian-app.js?v=20261122a"></script>
 </body>
 </html>

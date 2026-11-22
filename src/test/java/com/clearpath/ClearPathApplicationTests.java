@@ -63,23 +63,23 @@ class ClearPathApplicationTests {
         dutyService.startDuty(aheadOfficer);
         dutyService.startDuty(behindOfficer);
 
-        // Position sender at origin (12.9716, 77.5946)
-        locationService.recordLocation(sender, new LocationPingDto(12.9716, 77.5946, 0.0, 0.0));
+        // Position sender at Poonamallee origin (13.0489, 80.1084)
+        locationService.recordLocation(sender, new LocationPingDto(13.0489, 80.1084, 0.0, 0.0));
 
-        // Position aheadOfficer ~1 km North (12.9806, 77.5946)
-        locationService.recordLocation(aheadOfficer, new LocationPingDto(12.9806, 77.5946, 0.0, 0.0));
+        // Position aheadOfficer ~1 km North (13.0579, 80.1084)
+        locationService.recordLocation(aheadOfficer, new LocationPingDto(13.0579, 80.1084, 0.0, 0.0));
 
-        // Position behindOfficer ~1 km South (12.9626, 77.5946)
-        locationService.recordLocation(behindOfficer, new LocationPingDto(12.9626, 77.5946, 0.0, 0.0));
+        // Position behindOfficer ~1 km South (13.0399, 80.1084)
+        locationService.recordLocation(behindOfficer, new LocationPingDto(13.0399, 80.1084, 0.0, 0.0));
 
         // Sender spots ambulance facing North (0 deg)
         CreateAlertRequest request = new CreateAlertRequest(
-                12.9716,
-                77.5946,
+                13.0489,
+                80.1084,
                 0.0,
                 "N",
                 "Advanced Life Support (ALS)",
-                "KA-01-EA-108"
+                "TN-12-EA-108"
         );
 
         var alertResponse = alertService.triggerAlert(sender, request);

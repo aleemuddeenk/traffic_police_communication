@@ -35,8 +35,8 @@ public class MockPoliceVerificationServiceImpl implements PoliceVerificationServ
                 "Inspector Rajesh Kumar",
                 "Inspector",
                 "TR-901",
-                "Central Traffic Division",
-                "Metro North",
+                "Poonamallee Traffic Division",
+                "Chennai West",
                 "+91-9876543210",
                 "/images/badge-avatar.svg",
                 defaultHashedPassword
@@ -47,8 +47,8 @@ public class MockPoliceVerificationServiceImpl implements PoliceVerificationServ
                 "Sub-Inspector Vikram Singh",
                 "Sub-Inspector",
                 "TR-902",
-                "MG Road Junction Sector",
-                "Metro Central",
+                "Poonamallee High Road Sector",
+                "Chennai West",
                 "+91-9876543211",
                 "/images/badge-avatar.svg",
                 defaultHashedPassword
@@ -59,8 +59,8 @@ public class MockPoliceVerificationServiceImpl implements PoliceVerificationServ
                 "Head Constable Anita Sharma",
                 "Head Constable",
                 "TR-903",
-                "Outer Ring Road Outpost",
-                "Metro South",
+                "Chennai Outer Ring Road Outpost",
+                "Chennai West",
                 "+91-9876543212",
                 "/images/badge-avatar.svg",
                 defaultHashedPassword
@@ -71,8 +71,8 @@ public class MockPoliceVerificationServiceImpl implements PoliceVerificationServ
                 "Constable Suresh Patel",
                 "Constable",
                 "TR-904",
-                "Highway Corridor Unit 4",
-                "Metro West",
+                "Poonamallee Bypass Unit 4",
+                "Chennai West",
                 "+91-9876543213",
                 "/images/badge-avatar.svg",
                 defaultHashedPassword

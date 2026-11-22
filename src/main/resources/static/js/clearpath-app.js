@@ -8,7 +8,7 @@ const AppState = {
   token: localStorage.getItem('clearpath_jwt') || (localStorage.getItem('clearpath_role') === 'POLICE' ? localStorage.getItem('clearpath_token') : null),
   officer: null,
   isOnDuty: false,
-  coords: { lat: 12.9716, lon: 77.5946, heading: 0, speed: 0 },
+  coords: { lat: 13.0489, lon: 80.1084, heading: 0, speed: 0 },
   simulated: false,
   selectedCompass: 'N',
   map: null,
@@ -20,11 +20,11 @@ const AppState = {
   currentIncomingAlert: null
 };
 
-// Preset locations for instant 2-device or multi-tab testing
+// Preset locations for instant 2-device or multi-tab testing in Poonamallee, Chennai
 const PRESETS = {
-  origin: { lat: 12.9716, lon: 77.5946, label: 'MG Road Origin (Sender)' },
-  ahead:  { lat: 12.9806, lon: 77.5946, label: '1 km North (Ahead Target)' },
-  behind: { lat: 12.9626, lon: 77.5946, label: '1 km South (Behind — Filtered Out)' }
+  origin: { lat: 13.0489, lon: 80.1084, label: 'Poonamallee Junction (Sender)' },
+  ahead:  { lat: 13.0579, lon: 80.1084, label: '1 km North (Poonamallee High Rd)' },
+  behind: { lat: 13.0399, lon: 80.1084, label: '1 km South (Trunk Rd — Filtered Out)' }
 };
 
 document.addEventListener('DOMContentLoaded', () => {

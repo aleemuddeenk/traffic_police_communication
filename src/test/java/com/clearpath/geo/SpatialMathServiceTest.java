@@ -10,9 +10,9 @@ class SpatialMathServiceTest {
 
     private SpatialMathService spatialMathService;
 
-    // Base location: MG Road Corridor (12.9716, 77.5946)
-    private static final double BASE_LAT = 12.9716;
-    private static final double BASE_LON = 77.5946;
+    // Base location: Poonamallee Corridor, Chennai (13.0489, 80.1084)
+    private static final double BASE_LAT = 13.0489;
+    private static final double BASE_LON = 80.1084;
 
     @BeforeEach
     void setUp() {
