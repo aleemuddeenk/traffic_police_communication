@@ -10,6 +10,7 @@ const AppState = {
   isOnDuty: false,
   coords: { lat: 13.0489, lon: 80.1084, heading: 0, speed: 0 },
   simulated: false,
+  isManualLocation: false,
   selectedCompass: 'N',
   map: null,
   officerMarker: null,
@@ -17,7 +18,10 @@ const AppState = {
   stompClient: null,
   pingInterval: null,
   activeSenderAlertId: null,
-  currentIncomingAlert: null
+  currentIncomingAlert: null,
+  pickerMap: null,
+  pickerMarker: null,
+  tempPickerCoords: { lat: 13.0489, lon: 80.1084 }
 };
 
 // Preset locations for instant 2-device or multi-tab testing in Poonamallee, Chennai
@@ -60,6 +64,24 @@ function initUIEvents() {
   document.getElementById('ackAlertBtn').addEventListener('click', handleAcknowledgeAlert);
   document.getElementById('dismissAlertBtn').addEventListener('click', handleDismissAlert);
   document.getElementById('ambulancePassedBtn').addEventListener('click', handleAmbulancePassed);
+
+  const quickStopBtn = document.getElementById('quickStopSirenBtn');
+  if (quickStopBtn) quickStopBtn.addEventListener('click', handleQuickStopAlert);
+
+  const chooseLocBtn = document.getElementById('chooseLocationOnMapBtn');
+  if (chooseLocBtn) chooseLocBtn.addEventListener('click', openManualLocationModal);
+
+  const dutyChooseLocBtn = document.getElementById('dutyChooseLocationBtn');
+  if (dutyChooseLocBtn) dutyChooseLocBtn.addEventListener('click', openManualLocationModal);
+
+  const useGpsBtn = document.getElementById('useDeviceGpsBtn');
+  if (useGpsBtn) useGpsBtn.addEventListener('click', resetToDeviceGps);
+
+  const dutyResetGpsBtn = document.getElementById('dutyResetGpsBtn');
+  if (dutyResetGpsBtn) dutyResetGpsBtn.addEventListener('click', resetToDeviceGps);
+
+  const confirmManualLocBtn = document.getElementById('confirmManualLocationBtn');
+  if (confirmManualLocBtn) confirmManualLocBtn.addEventListener('click', confirmManualLocation);
 
   // Hold-to-confirm dispatch
   initHoldToConfirm();
@@ -295,20 +317,217 @@ function updateHeaderStatus() {
   });
 }
 
-/* ── Preset positions ──────────────────────────────────────── */
+/* ── Location setup & manual picker ───────────────────────── */
 function setPresetPosition(key) {
   const preset = PRESETS[key];
   if (preset) {
-    AppState.coords.lat = preset.lat;
-    AppState.coords.lon = preset.lon;
-    AppState.simulated = true;
-    alert(`Testing location set to: ${preset.label} (${preset.lat}, ${preset.lon})`);
-    if (AppState.map && AppState.officerMarker) {
-      AppState.officerMarker.setLatLng([preset.lat, preset.lon]);
-      AppState.map.setView([preset.lat, preset.lon], 16);
+    setManualPoliceLocation(preset.lat, preset.lon, true);
+  }
+}
+
+function updateLocationModeBadges() {
+  const homeBadge = document.getElementById('homeLocModeBadge');
+  const dutyBadge = document.getElementById('dutyLocModeBadge');
+  const homeDisplay = document.getElementById('homeLocationDisplay');
+  const homeGpsBtn = document.getElementById('useDeviceGpsBtn');
+  const dutyGpsBtn = document.getElementById('dutyResetGpsBtn');
+
+  const isManual = AppState.isManualLocation || AppState.simulated;
+  const modeText = isManual ? 'Manual Map' : 'Live GPS';
+  const badgeClass = isManual ? 'loc-mode-badge loc-mode-manual' : 'loc-mode-badge loc-mode-gps';
+
+  if (homeBadge) {
+    homeBadge.textContent = modeText;
+    homeBadge.className = badgeClass;
+  }
+  if (dutyBadge) {
+    dutyBadge.textContent = modeText;
+    dutyBadge.className = badgeClass;
+  }
+  if (homeDisplay) {
+    homeDisplay.textContent = `${AppState.coords.lat.toFixed(4)}° N, ${AppState.coords.lon.toFixed(4)}° E ${isManual ? '(Manual Map)' : '(GPS)'}`;
+  }
+  if (homeGpsBtn) homeGpsBtn.style.display = isManual ? 'inline-block' : 'none';
+  if (dutyGpsBtn) dutyGpsBtn.style.display = isManual ? 'inline-block' : 'none';
+
+  const roadEl = document.getElementById('currentRoadName');
+  if (roadEl && isManual) {
+    roadEl.textContent = 'Patrol post (Manual Map)';
+  }
+}
+
+function openManualLocationModal() {
+  const modal = document.getElementById('manualLocationModal');
+  if (!modal) return;
+  modal.style.display = 'flex';
+
+  AppState.tempPickerCoords = {
+    lat: AppState.coords.lat || 13.0489,
+    lon: AppState.coords.lon || 80.1084
+  };
+
+  updatePickerCoordsLabel(AppState.tempPickerCoords.lat, AppState.tempPickerCoords.lon);
+
+  setTimeout(initPickerMap, 150);
+}
+
+function closeManualLocationModal() {
+  const modal = document.getElementById('manualLocationModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function initPickerMap() {
+  const container = document.getElementById('pickerMapContainer');
+  if (!container || !window.L) return;
+
+  const lat = AppState.tempPickerCoords.lat;
+  const lon = AppState.tempPickerCoords.lon;
+
+  if (!AppState.pickerMap) {
+    AppState.pickerMap = L.map('pickerMapContainer', {
+      zoomControl: true,
+      attributionControl: false
+    }).setView([lat, lon], 14);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19
+    }).addTo(AppState.pickerMap);
+
+    const pinIcon = L.divIcon({
+      className: 'picker-officer-pin',
+      html: `<div style="background:#1354C4;color:#fff;border:3px solid #fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.4);font-size:16px;">👮</div>`,
+      iconSize: [32, 32],
+      iconAnchor: [16, 16]
+    });
+
+    AppState.pickerMarker = L.marker([lat, lon], {
+      icon: pinIcon,
+      draggable: true
+    }).addTo(AppState.pickerMap);
+
+    AppState.pickerMarker.on('dragend', function(e) {
+      const pos = e.target.getLatLng();
+      AppState.tempPickerCoords.lat = pos.lat;
+      AppState.tempPickerCoords.lon = pos.lng;
+      updatePickerCoordsLabel(pos.lat, pos.lng);
+    });
+
+    AppState.pickerMap.on('click', function(e) {
+      const pos = e.latlng;
+      AppState.tempPickerCoords.lat = pos.lat;
+      AppState.tempPickerCoords.lon = pos.lng;
+      AppState.pickerMarker.setLatLng(pos);
+      updatePickerCoordsLabel(pos.lat, pos.lng);
+    });
+  } else {
+    AppState.pickerMap.invalidateSize();
+    AppState.pickerMap.setView([lat, lon], 14);
+    if (AppState.pickerMarker) {
+      AppState.pickerMarker.setLatLng([lat, lon]);
     }
   }
 }
+
+function updatePickerCoordsLabel(lat, lon) {
+  const label = document.getElementById('pickerCoordsLabel');
+  if (label) {
+    label.textContent = `${lat.toFixed(4)}° N, ${lon.toFixed(4)}° E`;
+  }
+}
+
+function setPickerPosition(lat, lon, labelText) {
+  AppState.tempPickerCoords.lat = lat;
+  AppState.tempPickerCoords.lon = lon;
+  if (AppState.pickerMap && AppState.pickerMarker) {
+    AppState.pickerMarker.setLatLng([lat, lon]);
+    AppState.pickerMap.panTo([lat, lon]);
+  }
+  updatePickerCoordsLabel(lat, lon);
+  if (labelText) {
+    showToast(`Selected: ${labelText}`);
+  }
+}
+
+function centerPickerOnUserGps() {
+  if ('geolocation' in navigator) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      setPickerPosition(pos.coords.latitude, pos.coords.longitude, 'Device GPS');
+    }, err => {
+      showToast('GPS unavailable, using current position');
+    }, { enableHighAccuracy: true });
+  } else {
+    showToast('Geolocation not supported');
+  }
+}
+
+function confirmManualLocation() {
+  setManualPoliceLocation(AppState.tempPickerCoords.lat, AppState.tempPickerCoords.lon, true);
+  closeManualLocationModal();
+}
+
+function setManualPoliceLocation(lat, lon, announce = true) {
+  AppState.coords.lat = parseFloat(lat);
+  AppState.coords.lon = parseFloat(lon);
+  AppState.simulated = true;
+  AppState.isManualLocation = true;
+
+  updateCoordsDisplay();
+  updateLocationModeBadges();
+
+  if (AppState.map && AppState.officerMarker) {
+    AppState.officerMarker.setLatLng([AppState.coords.lat, AppState.coords.lon]);
+    AppState.map.setView([AppState.coords.lat, AppState.coords.lon], 16);
+  }
+
+  if (AppState.isOnDuty) {
+    transmitLocation();
+  }
+
+  if (announce) {
+    showToast(`📍 Police post set: ${AppState.coords.lat.toFixed(4)}, ${AppState.coords.lon.toFixed(4)}`);
+  }
+}
+
+function resetToDeviceGps() {
+  AppState.simulated = false;
+  AppState.isManualLocation = false;
+  updateLocationModeBadges();
+
+  if ('geolocation' in navigator) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      AppState.coords.lat = pos.coords.latitude;
+      AppState.coords.lon = pos.coords.longitude;
+      AppState.coords.heading = pos.coords.heading || 0;
+      AppState.coords.speed = pos.coords.speed || 0;
+
+      updateCoordsDisplay();
+      updateLocationModeBadges();
+
+      if (AppState.map && AppState.officerMarker) {
+        AppState.officerMarker.setLatLng([AppState.coords.lat, AppState.coords.lon]);
+        AppState.map.setView([AppState.coords.lat, AppState.coords.lon], 16);
+      }
+      if (AppState.isOnDuty) {
+        transmitLocation();
+      }
+      showToast('📡 Switched back to Device GPS');
+    }, err => {
+      showToast('GPS unavailable, keeping current coordinates');
+    }, { enableHighAccuracy: true });
+  } else {
+    showToast('GPS not supported');
+  }
+}
+
+// Attach globally for inline HTML click handlers
+window.openManualLocationModal = openManualLocationModal;
+window.closeManualLocationModal = closeManualLocationModal;
+window.setPickerPosition = setPickerPosition;
+window.centerPickerOnUserGps = centerPickerOnUserGps;
+window.confirmManualLocation = confirmManualLocation;
+window.resetToDeviceGps = resetToDeviceGps;
+window.setPresetPosition = setPresetPosition;
+window.handleQuickStopAlert = handleQuickStopAlert;
 
 /* ── Duty management ───────────────────────────────────────── */
 async function handleStartDuty() {
@@ -367,14 +586,17 @@ async function handleEndDuty() {
 }
 
 function handleLogout() {
+  stopAlarmImmediately();
+
   localStorage.removeItem('clearpath_jwt');
   localStorage.removeItem('clearpath_token');
   localStorage.removeItem('clearpath_role');
   AppState.token    = null;
   AppState.officer  = null;
   AppState.isOnDuty = false;
-  if (AppState.pingInterval) clearInterval(AppState.pingInterval);
-  if (AppState.stompClient)  AppState.stompClient.disconnect();
+  AppState.currentIncomingAlert = null;
+  if (AppState.pingInterval) { clearInterval(AppState.pingInterval); AppState.pingInterval = null; }
+  if (AppState.stompClient)  { AppState.stompClient.disconnect(); }
   updateHeaderStatus();
   if (window.showRoleChooser) showRoleChooser();
   else showScreen('loginScreen');
@@ -402,16 +624,29 @@ function initMap() {
 
   const officerIcon = L.divIcon({
     className: 'officer-map-pin',
-    html: `<div style="background:#1354C4;border:2.5px solid #fff;width:18px;height:18px;border-radius:4px;box-shadow:0 2px 6px rgba(19,84,196,0.45);"></div>`,
-    iconSize: [18, 18],
-    iconAnchor: [9, 9]
+    html: `<div style="background:#1354C4;color:#fff;border:2.5px solid #fff;width:26px;height:26px;border-radius:6px;box-shadow:0 2px 8px rgba(19,84,196,0.5);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;">👮</div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13]
   });
 
-  AppState.officerMarker = L.marker([AppState.coords.lat, AppState.coords.lon], { icon: officerIcon })
-    .addTo(AppState.map)
-    .bindPopup(`<b>${AppState.officer.rank} ${AppState.officer.name}</b><br>ID: ${AppState.officer.officerId}`);
+  const officerName = AppState.officer ? `${AppState.officer.rank} ${AppState.officer.name}` : 'Police Officer';
+  AppState.officerMarker = L.marker([AppState.coords.lat, AppState.coords.lon], {
+    icon: officerIcon,
+    draggable: true
+  }).addTo(AppState.map)
+    .bindPopup(`<b>${officerName}</b><br><small style="color:#1354C4;font-weight:600;">💡 Drag pin or tap map to move patrol post</small>`);
+
+  AppState.officerMarker.on('dragend', function(e) {
+    const pos = e.target.getLatLng();
+    setManualPoliceLocation(pos.lat, pos.lng, true);
+  });
+
+  AppState.map.on('click', function(e) {
+    setManualPoliceLocation(e.latlng.lat, e.latlng.lng, true);
+  });
 
   updateCoordsDisplay();
+  updateLocationModeBadges();
 }
 
 function updateCoordsDisplay() {
@@ -428,7 +663,7 @@ function startLocationTracking() {
 
   if (!AppState.simulated && 'geolocation' in navigator) {
     navigator.geolocation.watchPosition(pos => {
-      if (!AppState.simulated) {
+      if (!AppState.simulated && !AppState.isManualLocation) {
         AppState.coords.lat     = pos.coords.latitude;
         AppState.coords.lon     = pos.coords.longitude;
         AppState.coords.heading = pos.coords.heading || 0;
@@ -463,7 +698,9 @@ async function transmitLocation() {
     });
     if (res.ok) {
       const el = document.getElementById('currentRoadName');
-      if (el) el.textContent = 'Patrol post (GPS active)';
+      if (el) {
+        el.textContent = (AppState.isManualLocation || AppState.simulated) ? 'Patrol post (Manual Map)' : 'Patrol post (GPS active)';
+      }
     }
   } catch (e) {
     console.debug('Telemetry ping skipped:', e);
@@ -619,11 +856,34 @@ function animateCountUp(target) {
   }, 40);
 }
 
-/* ── Incoming alert ────────────────────────────────────────── */
+/* ── Incoming alert & Alarm Controls ────────────────────────── */
+function stopAlarmImmediately() {
+  if (window.stopAmbulanceAlarm) {
+    window.stopAmbulanceAlarm();
+  } else if (window.ambulanceSiren) {
+    window.ambulanceSiren.stop();
+  }
+  if ('vibrate' in navigator) {
+    try {
+      navigator.vibrate(0);
+      navigator.vibrate([]);
+    } catch (e) {}
+  }
+  const overlay = document.getElementById('sirenAlertOverlay');
+  if (overlay) overlay.className = 'siren-alert-container';
+}
+
+function handleQuickStopAlert() {
+  stopAlarmImmediately();
+  showToast('🛑 Alarm and vibration stopped.');
+}
+
 function handleIncomingEmergencyAlert(alert) {
   AppState.currentIncomingAlert = alert;
 
-  window.ambulanceSiren.start();
+  if (window.ambulanceSiren) {
+    window.ambulanceSiren.start();
+  }
 
   const senderEl  = document.getElementById('alertSenderName');
   const badgeEl   = document.getElementById('alertSenderBadge');
@@ -638,24 +898,32 @@ function handleIncomingEmergencyAlert(alert) {
   if (headingEl) headingEl.textContent = `Facing ${alert.compassDirection} (${alert.headingDeg.toFixed(0)}°)`;
 
   const roadList = document.getElementById('alertConnectingRoadsList');
-  roadList.innerHTML = '';
-  if (alert.connectingRoads && alert.connectingRoads.length > 0) {
-    alert.connectingRoads.forEach(r => {
-      const span = document.createElement('span');
-      span.className = 'connecting-road-badge';
-      span.textContent = r;
-      roadList.appendChild(span);
-    });
-  } else {
-    roadList.innerHTML = '<span class="connecting-road-badge">Forward junctions</span>';
+  if (roadList) {
+    roadList.innerHTML = '';
+    if (alert.connectingRoads && alert.connectingRoads.length > 0) {
+      alert.connectingRoads.forEach(r => {
+        const span = document.createElement('span');
+        span.className = 'connecting-road-badge';
+        span.textContent = r;
+        roadList.appendChild(span);
+      });
+    } else {
+      roadList.innerHTML = '<span class="connecting-road-badge">Forward junctions</span>';
+    }
   }
 
   // Vibrate if supported
   if ('vibrate' in navigator) {
-    navigator.vibrate([300, 100, 300, 100, 500]);
+    try {
+      navigator.vibrate([300, 100, 300, 100, 500]);
+    } catch (e) {}
   }
 
-  document.getElementById('sirenAlertOverlay').className = 'siren-alert-container active';
+  const overlay = document.getElementById('sirenAlertOverlay');
+  if (overlay) {
+    overlay.className = 'siren-alert-container active';
+    overlay.scrollTop = 0; // Scroll to top so user sees everything and buttons
+  }
 
   // Animate the distance number counting down
   animateDistanceCountIn(alert.distanceKm);
@@ -678,38 +946,53 @@ function animateDistanceCountIn(targetKm) {
 }
 
 async function handleAcknowledgeAlert() {
-  if (!AppState.currentIncomingAlert) return;
+  const alertId = AppState.currentIncomingAlert ? AppState.currentIncomingAlert.alertId : null;
+  stopAlarmImmediately();
 
-  const alertId = AppState.currentIncomingAlert.alertId;
-  window.ambulanceSiren.stop();
-  document.getElementById('sirenAlertOverlay').className = 'siren-alert-container';
+  if (!alertId) return;
 
   try {
     await fetch(`/api/alerts/${alertId}/ack`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${AppState.token}` }
     });
-    alert('Acknowledgment recorded. You are clearing the route.');
+    showToast('✓ Acknowledged. Route clearance confirmed.');
   } catch (e) {
     console.error('Ack error:', e);
   }
 }
 
 async function handleDismissAlert() {
-  if (!AppState.currentIncomingAlert) return;
+  const alertId = AppState.currentIncomingAlert ? AppState.currentIncomingAlert.alertId : null;
+  stopAlarmImmediately();
 
-  const alertId = AppState.currentIncomingAlert.alertId;
-  window.ambulanceSiren.stop();
-  document.getElementById('sirenAlertOverlay').className = 'siren-alert-container';
+  if (!alertId) return;
 
   try {
     await fetch(`/api/alerts/${alertId}/dismiss`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${AppState.token}` }
     });
+    showToast('Alert dismissed.');
   } catch (e) {
     console.error('Dismiss error:', e);
   }
+}
+
+function showToast(msg) {
+  let toast = document.getElementById('appToastNotice');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'appToastNotice';
+    toast.className = 'app-toast-notice';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.classList.add('visible');
+  clearTimeout(toast._timeout);
+  toast._timeout = setTimeout(() => {
+    toast.classList.remove('visible');
+  }, 3500);
 }
 
 async function handleAmbulancePassed() {

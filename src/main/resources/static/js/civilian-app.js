@@ -266,18 +266,31 @@ function showCivAlert(payload) {
   // Map
   initCivAlertMap(payload.ambulanceLat, payload.ambulanceLon);
 
-  // Audio siren
-  if (window.playSiren) window.playSiren();
-
-  // Vibrate (mobile)
-  if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]);
+  // Audio siren & continuous vibration
+  if (window.ambulanceSiren) window.ambulanceSiren.start();
+  else if (window.playSiren) window.playSiren();
+  else if (navigator.vibrate) {
+    try { navigator.vibrate([400, 200, 400, 200, 400]); } catch(e){}
+  }
 }
 
 function dismissCivAlert() {
   civActiveAlert = null;
-  document.getElementById('civAlertState').style.display  = 'none';
-  document.getElementById('civSafeState').style.display   = '';
-  if (window.stopSiren) window.stopSiren();
+  const alertState = document.getElementById('civAlertState');
+  if (alertState) alertState.style.display = 'none';
+  const safeState = document.getElementById('civSafeState');
+  if (safeState) safeState.style.display = '';
+
+  if (window.stopAmbulanceAlarm) window.stopAmbulanceAlarm();
+  else if (window.ambulanceSiren) window.ambulanceSiren.stop();
+  else if (window.stopSiren) window.stopSiren();
+
+  if ('vibrate' in navigator) {
+    try {
+      navigator.vibrate(0);
+      navigator.vibrate([]);
+    } catch(e){}
+  }
 }
 
 function initCivAlertMap(ambLat, ambLon) {
@@ -389,6 +402,12 @@ function stopCivilianLocation() {
 
 /* ── Logout ─────────────────────────────────────────────────── */
 function civilianLogout() {
+  if (window.stopAmbulanceAlarm) window.stopAmbulanceAlarm();
+  else if (window.ambulanceSiren) window.ambulanceSiren.stop();
+  if ('vibrate' in navigator) {
+    try { navigator.vibrate(0); navigator.vibrate([]); } catch(e){}
+  }
+
   stopCivilianLocation();
   if (civStompClient) { try { civStompClient.disconnect(); } catch(e){} }
   localStorage.removeItem('clearpath_token');

@@ -11,6 +11,7 @@ class SirenSynthesizer {
     this.isPlaying = false;
     this.timerId = null;
     this.vibrateInterval = null;
+    this.autoStopTimer = null;
   }
 
   init() {
@@ -29,43 +30,61 @@ class SirenSynthesizer {
     this.init();
     if (!this.audioCtx) {
       console.warn('Web Audio API not supported on this device');
-      return;
     }
 
     if (this.isPlaying) return;
     this.isPlaying = true;
 
+    // Safety auto-stop after 60s so battery isn't drained if phone is unattended
+    if (this.autoStopTimer) clearTimeout(this.autoStopTimer);
+    this.autoStopTimer = setTimeout(() => {
+      this.stop();
+    }, 60000);
+
     try {
-      this.gainNode = this.audioCtx.createGain();
-      this.gainNode.gain.setValueAtTime(0.8, this.audioCtx.currentTime);
-      this.gainNode.connect(this.audioCtx.destination);
+      if (this.audioCtx) {
+        this.gainNode = this.audioCtx.createGain();
+        this.gainNode.gain.setValueAtTime(0.8, this.audioCtx.currentTime);
+        this.gainNode.connect(this.audioCtx.destination);
 
-      this.oscillator = this.audioCtx.createOscillator();
-      this.oscillator.type = 'sawtooth';
+        this.oscillator = this.audioCtx.createOscillator();
+        this.oscillator.type = 'sawtooth';
 
-      // Start alternating Hi-Lo Ambulance Siren (960 Hz <-> 770 Hz)
-      let hiTone = true;
-      const switchTone = () => {
-        if (!this.isPlaying || !this.oscillator) return;
-        const targetFreq = hiTone ? 960 : 770;
-        const now = this.audioCtx.currentTime;
-        this.oscillator.frequency.cancelScheduledValues(now);
-        this.oscillator.frequency.setTargetAtTime(targetFreq, now, 0.04);
-        hiTone = !hiTone;
-        this.timerId = setTimeout(switchTone, 500); // 0.5s cadence
-      };
+        // Start alternating Hi-Lo Ambulance Siren (960 Hz <-> 770 Hz)
+        let hiTone = true;
+        const switchTone = () => {
+          if (!this.isPlaying || !this.oscillator || !this.audioCtx) return;
+          const targetFreq = hiTone ? 960 : 770;
+          const now = this.audioCtx.currentTime;
+          this.oscillator.frequency.cancelScheduledValues(now);
+          this.oscillator.frequency.setTargetAtTime(targetFreq, now, 0.04);
+          hiTone = !hiTone;
+          this.timerId = setTimeout(switchTone, 500); // 0.5s cadence
+        };
 
-      this.oscillator.frequency.setValueAtTime(960, this.audioCtx.currentTime);
-      this.oscillator.connect(this.gainNode);
-      this.oscillator.start();
-      switchTone();
+        this.oscillator.frequency.setValueAtTime(960, this.audioCtx.currentTime);
+        this.oscillator.connect(this.gainNode);
+        this.oscillator.start();
+        switchTone();
+      }
 
       // Trigger continuous phone vibration
       if ('vibrate' in navigator) {
-        navigator.vibrate([500, 200, 500, 200, 500]);
+        try {
+          navigator.vibrate([500, 200, 500, 200, 500]);
+        } catch (e) {}
+
+        if (this.vibrateInterval) clearInterval(this.vibrateInterval);
         this.vibrateInterval = setInterval(() => {
           if (this.isPlaying && 'vibrate' in navigator) {
-            navigator.vibrate([500, 200, 500, 200, 500]);
+            try {
+              navigator.vibrate([500, 200, 500, 200, 500]);
+            } catch (e) {}
+          } else {
+            if (this.vibrateInterval) {
+              clearInterval(this.vibrateInterval);
+              this.vibrateInterval = null;
+            }
           }
         }, 1500);
       }
@@ -76,6 +95,11 @@ class SirenSynthesizer {
 
   stop() {
     this.isPlaying = false;
+
+    if (this.autoStopTimer) {
+      clearTimeout(this.autoStopTimer);
+      this.autoStopTimer = null;
+    }
     if (this.timerId) {
       clearTimeout(this.timerId);
       this.timerId = null;
@@ -84,8 +108,13 @@ class SirenSynthesizer {
       clearInterval(this.vibrateInterval);
       this.vibrateInterval = null;
     }
+
+    // Cancel all device vibrations immediately
     if ('vibrate' in navigator) {
-      navigator.vibrate(0);
+      try {
+        navigator.vibrate(0);
+        navigator.vibrate([]);
+      } catch (e) {}
     }
 
     if (this.oscillator) {
@@ -106,3 +135,33 @@ class SirenSynthesizer {
 }
 
 window.ambulanceSiren = new SirenSynthesizer();
+
+// Global utility stop functions accessible everywhere
+window.stopAmbulanceAlarm = function() {
+  if (window.ambulanceSiren) {
+    window.ambulanceSiren.stop();
+  }
+  if ('vibrate' in navigator) {
+    try {
+      navigator.vibrate(0);
+      navigator.vibrate([]);
+    } catch (e) {}
+  }
+};
+
+window.playSiren = function() {
+  if (window.ambulanceSiren) window.ambulanceSiren.start();
+};
+
+window.stopSiren = function() {
+  window.stopAmbulanceAlarm();
+};
+
+// Guarantee vibration stops when user unloads, switches away, or leaves
+window.addEventListener('beforeunload', () => window.stopAmbulanceAlarm());
+window.addEventListener('pagehide', () => window.stopAmbulanceAlarm());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && window.ambulanceSiren && !window.ambulanceSiren.isPlaying) {
+    window.stopAmbulanceAlarm();
+  }
+});

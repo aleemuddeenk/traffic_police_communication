@@ -18,11 +18,11 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
   <!-- App stylesheet -->
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261122a">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261124b">
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v6') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v7') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -214,13 +214,30 @@
         </div>
       </div>
 
-      <!-- Sim controls (testing utility, visually tucked away) -->
-      <div class="sim-controls-panel">
-        <div class="sim-controls-label">Simulated post (testing only)</div>
-        <div class="sim-btn-row">
-          <button type="button" class="sim-btn" onclick="setPresetPosition('origin')">Origin (Poonamallee)</button>
-          <button type="button" class="sim-btn" onclick="setPresetPosition('ahead')">1 km North</button>
-          <button type="button" class="sim-btn" onclick="setPresetPosition('behind')">1 km South</button>
+      <!-- Police Post Location Setup -->
+      <div class="location-setup-panel">
+        <div class="location-setup-header">
+          <div class="location-setup-title">📍 Police Patrol Location</div>
+          <span id="homeLocModeBadge" class="loc-mode-badge loc-mode-gps">Live GPS</span>
+        </div>
+        <p class="location-setup-desc">
+          Current post: <strong id="homeLocationDisplay">13.0489° N, 80.1084° E (Poonamallee Post)</strong>
+        </p>
+        <div class="location-setup-actions">
+          <button type="button" id="chooseLocationOnMapBtn" class="btn-pick-map">
+            🗺️ Choose Location on Map
+          </button>
+          <button type="button" id="useDeviceGpsBtn" class="btn-reset-gps" style="display:none;">
+            📡 Use Device GPS
+          </button>
+        </div>
+        <div class="sim-controls-panel" style="margin-top:10px; margin-bottom:0; padding:10px 12px;">
+          <div class="sim-controls-label">Quick Landmarks</div>
+          <div class="sim-btn-row">
+            <button type="button" class="sim-btn" onclick="setPresetPosition('origin')">Poonamallee</button>
+            <button type="button" class="sim-btn" onclick="setPresetPosition('ahead')">1 km North</button>
+            <button type="button" class="sim-btn" onclick="setPresetPosition('behind')">1 km South</button>
+          </div>
         </div>
       </div>
 
@@ -264,8 +281,19 @@
       <!-- Floating location bar -->
       <div class="map-floating-bar" aria-live="polite">
         <div class="location-readout">
-          <span id="currentRoadName" class="road-name-tag">Corridor monitoring active</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span id="currentRoadName" class="road-name-tag">Corridor monitoring active</span>
+            <span id="dutyLocModeBadge" class="loc-mode-badge loc-mode-gps">GPS</span>
+          </div>
           <span id="currentCoords" class="gps-coords-tag">Lat: 0.0000, Lon: 0.0000</span>
+        </div>
+        <div class="map-floating-actions">
+          <button type="button" id="dutyChooseLocationBtn" class="btn-float-map" title="Choose location on map">
+            🗺️ Pick on Map
+          </button>
+          <button type="button" id="dutyResetGpsBtn" class="btn-float-gps" style="display:none;" title="Switch back to live device GPS">
+            📡 Live GPS
+          </button>
         </div>
       </div>
     </div>
@@ -365,13 +393,70 @@
   </div>
 
   <!-- ═══════════════════════════════════════════════════════
+       MODAL: MANUAL LOCATION PICKER ON MAP
+       ═══════════════════════════════════════════════════════ -->
+  <div id="manualLocationModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="manualLocModalTitle" style="display:none;">
+    <div class="modal-card modal-map-picker">
+      <div class="modal-header">
+        <h2 id="manualLocModalTitle" class="modal-title">Choose Police Post on Map</h2>
+        <button type="button" class="modal-close" onclick="closeManualLocationModal()" aria-label="Close">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body" style="padding: 12px 16px;">
+        <p class="modal-instruction" style="margin-bottom: 8px;">
+          Tap or click anywhere on the map (or drag the blue pin) to set your patrol post location.
+        </p>
+
+        <!-- Leaflet map container -->
+        <div id="pickerMapContainer" class="picker-map-container"></div>
+
+        <div class="picker-coords-bar">
+          <div>
+            <span style="font-size:0.75rem; color:#64748B; display:block;">Selected Coordinates</span>
+            <strong id="pickerCoordsLabel">13.0489° N, 80.1084° E</strong>
+          </div>
+          <button type="button" class="btn-secondary-xs" onclick="centerPickerOnUserGps()">
+            🎯 My GPS
+          </button>
+        </div>
+
+        <div class="quick-landmarks-row">
+          <span class="quick-landmarks-title">Quick Chennai Junctions:</span>
+          <button type="button" class="sim-btn" onclick="setPickerPosition(13.0489, 80.1084, 'Poonamallee Bypass')">Poonamallee</button>
+          <button type="button" class="sim-btn" onclick="setPickerPosition(13.0694, 80.1948, 'Koyambedu Roundabout')">Koyambedu</button>
+          <button type="button" class="sim-btn" onclick="setPickerPosition(13.0067, 80.2030, 'Kathipara Junction')">Kathipara</button>
+          <button type="button" class="sim-btn" onclick="setPickerPosition(13.0827, 80.2707, 'Central Station')">Central</button>
+          <button type="button" class="sim-btn" onclick="setPickerPosition(13.0405, 80.2337, 'T. Nagar Panagal Park')">T. Nagar</button>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display:flex; justify-content:space-between; gap:10px;">
+        <button type="button" onclick="closeManualLocationModal()" class="btn-ghost-modal">Cancel</button>
+        <button type="button" id="confirmManualLocationBtn" class="btn-confirm-location">
+          ✓ Confirm Post Location
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
        FULL-SCREEN SIREN ALERT (RECEIVER)
        ═══════════════════════════════════════════════════════ -->
   <div id="sirenAlertOverlay" class="siren-alert-container" role="alertdialog" aria-modal="true" aria-labelledby="sirenTitle" aria-live="assertive">
 
-    <!-- Pulsing header -->
+    <!-- Pulsing header rings -->
     <div class="siren-pulse-ring" aria-hidden="true"></div>
     <div class="siren-pulse-ring siren-pulse-ring--2" aria-hidden="true"></div>
+
+    <!-- PROMINENT STICKY TOP STOP ALARM / OK BUTTON (NEVER MISS ON MOBILE) -->
+    <div class="siren-sticky-top">
+      <button type="button" id="quickStopSirenBtn" class="btn-siren-stop-top" aria-label="Stop alarm and vibration">
+        <span class="stop-icon" aria-hidden="true">🛑</span>
+        <span>OK — STOP ALARM</span>
+      </button>
+    </div>
 
     <div class="siren-header-banner">
       <div class="siren-title" id="sirenTitle">Ambulance approaching</div>
@@ -415,9 +500,11 @@
     <!-- Actions -->
     <div class="siren-actions">
       <button type="button" id="ackAlertBtn" class="btn-ack">
-        I am clearing the road
+        ✓ OK — I AM CLEARING THE ROAD
       </button>
-      <button type="button" id="dismissAlertBtn" class="btn-dismiss-alert">Dismiss</button>
+      <button type="button" id="dismissAlertBtn" class="btn-dismiss-alert">
+        ✕ OK — Stop Alarm &amp; Dismiss
+      </button>
     </div>
   </div>
 
@@ -544,6 +631,14 @@
         <div class="civ-ring civ-ring-3"></div>
       </div>
 
+      <!-- Sticky top stop button for civilian -->
+      <div class="siren-sticky-top" style="max-width:100%; margin-bottom:12px;">
+        <button type="button" class="btn-siren-stop-top" onclick="dismissCivAlert()" aria-label="Stop alarm and vibration">
+          <span class="stop-icon" aria-hidden="true">🛑</span>
+          <span>OK — STOP ALARM</span>
+        </button>
+      </div>
+
       <div class="civ-alert-banner">
         <div class="civ-alert-icon" aria-hidden="true">🚑</div>
         <div class="civ-alert-title">AMBULANCE APPROACHING</div>
@@ -576,7 +671,7 @@
 
       <div id="civAlertMap" class="civ-alert-map" role="application" aria-label="Alert map showing ambulance location"></div>
 
-      <button type="button" id="civDismissAlertBtn" class="btn-ack civ-dismiss-btn">I've given way — dismiss</button>
+      <button type="button" id="civDismissAlertBtn" class="btn-ack civ-dismiss-btn">✓ OK — I'VE GIVEN WAY (STOP ALARM)</button>
     </div>
 
   </div>
@@ -585,10 +680,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
-  <script src="/js/audio-siren.js?v=20261122a"></script>
-  <script src="/js/clearpath-app.js?v=20261122a"></script>
-  <script src="/js/login-canvas.js?v=20261122a"></script>
-  <script src="/js/ui-extras.js?v=20261122a"></script>
-  <script src="/js/civilian-app.js?v=20261122a"></script>
+  <script src="/js/audio-siren.js?v=20261124b"></script>
+  <script src="/js/clearpath-app.js?v=20261124b"></script>
+  <script src="/js/login-canvas.js?v=20261124b"></script>
+  <script src="/js/ui-extras.js?v=20261124b"></script>
+  <script src="/js/civilian-app.js?v=20261124b"></script>
 </body>
 </html>

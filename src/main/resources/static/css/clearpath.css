@@ -1441,3 +1441,308 @@ button { font-family: var(--font-body); }
   background: #16A34A !important;
   animation: pulse-dot 1.8s infinite;
 }
+
+/* ════════════════════════════════════════════════════════════
+   STICKY SIREN STOP BUTTON & PROMINENT OK CONTROLS
+   ════════════════════════════════════════════════════════════ */
+.siren-sticky-top {
+  position: sticky;
+  top: 0;
+  z-index: 10001;
+  width: 100%;
+  max-width: 440px;
+  margin-bottom: 16px;
+  padding: 4px 0;
+}
+
+.btn-siren-stop-top {
+  width: 100%;
+  padding: 16px 20px;
+  background: #FFFFFF;
+  color: #C72020;
+  border: 3px solid #FFFFFF;
+  border-radius: 12px;
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  animation: pulse-stop-alarm-btn 1.4s infinite ease-in-out;
+  transition: transform var(--trans-fast), background var(--trans-fast);
+}
+
+.btn-siren-stop-top:hover {
+  background: #FFF5F5;
+  transform: scale(1.02);
+}
+
+.btn-siren-stop-top:active {
+  transform: scale(0.98);
+}
+
+@keyframes pulse-stop-alarm-btn {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  }
+  50% {
+    transform: scale(1.03);
+    box-shadow: 0 6px 28px rgba(255, 255, 255, 0.75);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════
+   POLICE MANUAL LOCATION SETUP & MAP PICKER
+   ════════════════════════════════════════════════════════════ */
+.location-setup-panel {
+  background: #F8FAFC;
+  border: 1.5px solid #CBD5E1;
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 20px;
+}
+
+.location-setup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.location-setup-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.location-setup-desc {
+  font-size: 0.84rem;
+  color: var(--ink-2);
+  margin-bottom: 12px;
+  line-height: 1.4;
+}
+
+.location-setup-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-pick-map {
+  flex: 1;
+  min-width: 180px;
+  background: var(--blue);
+  color: var(--white);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background var(--trans-fast), transform var(--trans-fast);
+}
+
+.btn-pick-map:hover {
+  background: var(--blue-dark);
+  transform: translateY(-1px);
+}
+
+.btn-reset-gps {
+  background: #F1F5F9;
+  color: #334155;
+  border: 1px solid #CBD5E1;
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--trans-fast);
+}
+
+.btn-reset-gps:hover {
+  background: #E2E8F0;
+}
+
+.loc-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.loc-mode-gps {
+  background: #DCFCE7;
+  color: #166534;
+  border: 1px solid #86EFAC;
+}
+
+.loc-mode-manual {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FCD34D;
+}
+
+/* Floating map actions on duty screen */
+.map-floating-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.map-floating-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-float-map {
+  background: var(--blue);
+  color: var(--white);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(19,84,196,0.3);
+  transition: all var(--trans-fast);
+}
+
+.btn-float-map:hover {
+  background: var(--blue-dark);
+  transform: translateY(-1px);
+}
+
+.btn-float-gps {
+  background: #F1F5F9;
+  color: #334155;
+  border: 1px solid #CBD5E1;
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-float-gps:hover {
+  background: #E2E8F0;
+}
+
+/* Modal Map Picker */
+.modal-map-picker {
+  max-width: 520px;
+  width: 95%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.picker-map-container {
+  width: 100%;
+  height: 320px;
+  border-radius: 8px;
+  border: 1.5px solid #D5E3F0;
+  position: relative;
+  z-index: 10;
+}
+
+.picker-coords-bar {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #F1F5F9;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #E2E8F0;
+}
+
+.btn-secondary-xs {
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  transition: background var(--trans-fast);
+}
+
+.btn-secondary-xs:hover {
+  background: #E2E8F0;
+}
+
+.quick-landmarks-row {
+  margin-top: 10px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.quick-landmarks-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #64748B;
+  width: 100%;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.btn-confirm-location {
+  background: #1354C4;
+  color: #FFFFFF;
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border: none;
+  cursor: pointer;
+  transition: background var(--trans-fast);
+}
+
+.btn-confirm-location:hover {
+  background: #0E3D8E;
+}
+
+/* App Toast Notifications */
+.app-toast-notice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(30px);
+  background: rgba(15, 23, 42, 0.92);
+  color: #FFFFFF;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  z-index: 10005;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.app-toast-notice.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
