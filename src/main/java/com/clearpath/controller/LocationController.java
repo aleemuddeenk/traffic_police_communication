@@ -1,17 +1,23 @@
 package com.clearpath.controller;
 
 import com.clearpath.dto.LocationPingDto;
+import com.clearpath.model.Civilian;
+import com.clearpath.model.CivilianLocationPing;
 import com.clearpath.model.LocationPing;
 import com.clearpath.model.Officer;
+import com.clearpath.repository.CivilianRepository;
 import com.clearpath.repository.OfficerRepository;
+import com.clearpath.security.CustomUserDetailsService;
 import com.clearpath.service.LocationService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/location")
@@ -19,33 +25,136 @@ public class LocationController {
 
     private final LocationService locationService;
     private final OfficerRepository officerRepository;
+    private final CivilianRepository civilianRepository;
 
-    public LocationController(LocationService locationService, OfficerRepository officerRepository) {
+    public LocationController(
+            LocationService locationService,
+            OfficerRepository officerRepository,
+            CivilianRepository civilianRepository
+    ) {
         this.locationService = locationService;
         this.officerRepository = officerRepository;
+        this.civilianRepository = civilianRepository;
     }
 
-    @PostMapping
-    public ResponseEntity<?> pingLocation(
+    /**
+     * Police pin confirmation endpoint:
+     * Officer adjusts map so center pin sits on their exact spot, then confirms.
+     * Persists confirmed position to database with timestamp.
+     */
+    @PostMapping("/confirm")
+    public ResponseEntity<?> confirmLocation(
             @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody LocationPingDto dto
     ) {
-        Officer officer = officerRepository.findByOfficerId(userDetails.getUsername())
-                .orElseThrow(() -> new IllegalArgumentException("Officer not found"));
+        if (!isPolice(userDetails)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "error", "FORBIDDEN",
+                    "message", "Only traffic police officers can confirm post locations."
+            ));
+        }
 
-        try {
-            LocationPing ping = locationService.recordLocation(officer, dto);
+        Officer officer = officerRepository.findByOfficerId(userDetails.getUsername())
+                .orElseThrow(() -> new IllegalArgumentException("Officer not found: " + userDetails.getUsername()));
+
+        LocationPing ping = locationService.confirmLocation(officer, dto);
+        return ResponseEntity.ok(Map.of(
+                "status", "CONFIRMED",
+                "latitude", ping.getLatitude(),
+                "longitude", ping.getLongitude(),
+                "updatedAt", ping.getUpdatedAt()
+        ));
+    }
+
+    /**
+     * Live location telemetry endpoint for both Police and Civilian roles.
+     * Updates and persists the user's latest GPS coordinates with timestamp.
+     */
+    @PostMapping({"/update", ""})
+    public ResponseEntity<?> updateLocation(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody LocationPingDto dto
+    ) {
+        if (userDetails == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        String username = userDetails.getUsername();
+
+        // 1. Civilian handling
+        if (username.startsWith(CustomUserDetailsService.CIVILIAN_PREFIX)) {
+            String phone = username.substring(CustomUserDetailsService.CIVILIAN_PREFIX.length());
+            Civilian civilian = civilianRepository.findByPhoneNumber(phone)
+                    .orElseGet(() -> civilianRepository.save(new Civilian(phone, "Civilian")));
+
+            CivilianLocationPing ping = locationService.recordCivilianLocation(civilian, dto);
             return ResponseEntity.ok(Map.of(
                     "status", "RECORDED",
+                    "role", "CIVILIAN",
                     "latitude", ping.getLatitude(),
                     "longitude", ping.getLongitude(),
                     "updatedAt", ping.getUpdatedAt()
             ));
-        } catch (IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "error", "OFF_DUTY",
-                    "message", e.getMessage()
+        }
+
+        // 2. Police handling
+        Optional<Officer> officerOpt = officerRepository.findByOfficerId(username);
+        if (officerOpt.isPresent()) {
+            LocationPing ping = locationService.recordLocation(officerOpt.get(), dto);
+            return ResponseEntity.ok(Map.of(
+                    "status", "RECORDED",
+                    "role", "POLICE",
+                    "latitude", ping.getLatitude(),
+                    "longitude", ping.getLongitude(),
+                    "updatedAt", ping.getUpdatedAt()
             ));
         }
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                "error", "USER_NOT_FOUND",
+                "message", "User identity could not be resolved."
+        ));
+    }
+
+    /**
+     * Retrieves the latest active location of the current user.
+     */
+    @GetMapping("/current")
+    public ResponseEntity<?> getCurrentLocation(@AuthenticationPrincipal UserDetails userDetails) {
+        if (userDetails == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        String username = userDetails.getUsername();
+
+        if (username.startsWith(CustomUserDetailsService.CIVILIAN_PREFIX)) {
+            String phone = username.substring(CustomUserDetailsService.CIVILIAN_PREFIX.length());
+            return civilianRepository.findByPhoneNumber(phone)
+                    .flatMap(locationService::getCivilianLocation)
+                    .map(ping -> ResponseEntity.ok(Map.of(
+                            "latitude", ping.getLatitude(),
+                            "longitude", ping.getLongitude(),
+                            "updatedAt", ping.getUpdatedAt(),
+                            "active", ping.isActive()
+                    )))
+                    .orElseGet(() -> ResponseEntity.notFound().build());
+        }
+
+        return officerRepository.findByOfficerId(username)
+                .flatMap(locationService::getOfficerLocation)
+                .map(ping -> ResponseEntity.ok(Map.of(
+                        "latitude", ping.getLatitude(),
+                        "longitude", ping.getLongitude(),
+                        "updatedAt", ping.getUpdatedAt()
+                )))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    private boolean isPolice(UserDetails userDetails) {
+        if (userDetails == null) return false;
+        return userDetails.getAuthorities().stream().anyMatch(a ->
+                a.getAuthority().equals("ROLE_OFFICER") ||
+                a.getAuthority().equals("ROLE_POLICE") ||
+                a.getAuthority().equals("POLICE"));
     }
 }

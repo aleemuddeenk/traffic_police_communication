@@ -18,11 +18,11 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
   <!-- App stylesheet -->
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261124b">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261129c">
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v7') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v8') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -247,7 +247,7 @@
           Start duty
         </button>
         <div id="permissionDeniedNotice" class="permission-denied" hidden role="alert">
-          Location access is required to compute distances. Enable location services in your browser settings and try again.
+          Please allow location access to continue
         </div>
         <button type="button" id="logoutBtn" class="btn-ghost">Sign out</button>
       </div>
@@ -278,8 +278,32 @@
     <div class="duty-map-wrapper">
       <div id="leafletMap" role="application" aria-label="Live officer map"></div>
 
+      <!-- Delivery-app style fixed center pin overlay -->
+      <div id="centerPinOverlay" class="center-pin-overlay" style="display:none;" aria-hidden="true">
+        <div class="pin-marker">
+          <svg width="40" height="50" viewBox="0 0 24 32" fill="none">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 9 12 20 12 20s12-11 12-20c0-6.63-5.37-12-12-12z" fill="#1354C4"/>
+            <circle cx="12" cy="11" r="5" fill="#fff"/>
+            <circle cx="12" cy="11" r="2.5" fill="#1354C4"/>
+          </svg>
+          <div class="pin-shadow"></div>
+        </div>
+        <div class="pin-tooltip">Move map to place pin at your exact spot</div>
+      </div>
+
+      <!-- Bottom floating bar for confirming location -->
+      <div id="confirmLocationBar" class="confirm-location-bar" style="display:none;">
+        <div class="confirm-location-info">
+          <div class="confirm-location-title">📍 Position Pin at Your Spot</div>
+          <div id="pinCenterCoords" class="confirm-location-coords">Lat: 0.0000, Lon: 0.0000</div>
+        </div>
+        <button type="button" id="confirmLocationBtn" class="btn-confirm-location-primary">
+          Confirm Location
+        </button>
+      </div>
+
       <!-- Floating location bar -->
-      <div class="map-floating-bar" aria-live="polite">
+      <div class="map-floating-bar" id="dutyFloatingBar" aria-live="polite">
         <div class="location-readout">
           <div style="display:flex; align-items:center; gap:6px;">
             <span id="currentRoadName" class="road-name-tag">Corridor monitoring active</span>
@@ -600,7 +624,7 @@
           <path d="M22 28l4.5 4.5 7.5-7.5" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </div>
-      <div class="civ-safe-title">All clear</div>
+      <div class="civ-safe-title">No ambulance nearby</div>
       <div class="civ-safe-body">No ambulance alerts in your area right now. Location sharing is active.</div>
       <div id="civLocationStatus" class="civ-location-status">
         <span id="civLocationDot" class="status-dot"></span>
@@ -669,6 +693,11 @@
         Move to the side of the road when it is safe to do so.
       </div>
 
+      <!-- Prominent Move Left and Give Way prompt when ambulance is close -->
+      <div id="civGiveWayPrompt" class="civ-give-way-banner" style="display:none;" role="alert">
+        ⚠️ MOVE LEFT AND GIVE WAY SAFELY
+      </div>
+
       <div id="civAlertMap" class="civ-alert-map" role="application" aria-label="Alert map showing ambulance location"></div>
 
       <button type="button" id="civDismissAlertBtn" class="btn-ack civ-dismiss-btn">✓ OK — I'VE GIVEN WAY (STOP ALARM)</button>
@@ -680,10 +709,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
-  <script src="/js/audio-siren.js?v=20261124b"></script>
-  <script src="/js/clearpath-app.js?v=20261124b"></script>
-  <script src="/js/login-canvas.js?v=20261124b"></script>
-  <script src="/js/ui-extras.js?v=20261124b"></script>
-  <script src="/js/civilian-app.js?v=20261124b"></script>
+  <script src="/js/audio-siren.js?v=20261129c"></script>
+  <script src="/js/clearpath-app.js?v=20261129c"></script>
+  <script src="/js/login-canvas.js?v=20261129c"></script>
+  <script src="/js/ui-extras.js?v=20261129c"></script>
+  <script src="/js/civilian-app.js?v=20261129c"></script>
 </body>
 </html>

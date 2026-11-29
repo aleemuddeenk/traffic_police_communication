@@ -1746,3 +1746,134 @@ button { font-family: var(--font-body); }
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   DELIVERY-APP STYLE FIXED CENTER PIN & CONFIRM LOCATION BAR
+   ═══════════════════════════════════════════════════════════════ */
+.center-pin-overlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -100%);
+  z-index: 999;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.center-pin-overlay .pin-marker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  filter: drop-shadow(0 4px 10px rgba(19, 84, 196, 0.5));
+  animation: pinBounce 0.4s ease-out;
+}
+
+.center-pin-overlay .pin-shadow {
+  width: 14px;
+  height: 5px;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 50%;
+  margin-top: -2px;
+}
+
+.center-pin-overlay .pin-tooltip {
+  margin-top: 6px;
+  background: rgba(13, 27, 42, 0.9);
+  color: #FFFFFF;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 20px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  letter-spacing: 0.2px;
+}
+
+@keyframes pinBounce {
+  0% { transform: translateY(-22px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.confirm-location-bar {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 440px;
+  background: #FFFFFF;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2), 0 2px 8px rgba(0, 0, 0, 0.08);
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  z-index: 1000;
+  border: 1.5px solid #E2E8F0;
+}
+
+.confirm-location-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.confirm-location-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.2px;
+}
+
+.confirm-location-coords {
+  font-size: 0.78rem;
+  color: #64748B;
+  font-family: monospace;
+}
+
+.btn-confirm-location-primary {
+  background: #1354C4;
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 0.9rem;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(19, 84, 196, 0.35);
+  transition: all 0.15s ease;
+  font-family: var(--font-body);
+}
+
+.btn-confirm-location-primary:hover {
+  background: #0E3D8E;
+  transform: translateY(-1px);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CIVILIAN GIVE WAY PROMPT BANNER
+   ═══════════════════════════════════════════════════════════════ */
+.civ-give-way-banner {
+  background: #FFFBEB;
+  border: 2px solid #F59E0B;
+  border-radius: 12px;
+  color: #B45309;
+  font-weight: 800;
+  font-size: 1.05rem;
+  text-align: center;
+  padding: 12px 16px;
+  margin: 12px 0 16px 0;
+  animation: giveWayPulse 1.6s infinite ease-in-out;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);
+  letter-spacing: 0.3px;
+}
+
+@keyframes giveWayPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25); }
+  50% { transform: scale(1.02); box-shadow: 0 6px 18px rgba(245, 158, 11, 0.4); }
+}

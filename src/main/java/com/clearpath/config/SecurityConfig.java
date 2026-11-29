@@ -54,11 +54,14 @@ public class SecurityConfig {
                 ).permitAll()
                 // Public auth endpoints (police + civilian OTP)
                 .requestMatchers("/api/auth/**").permitAll()
-                // Civilian endpoints require ROLE_CIVILIAN
-                .requestMatchers("/api/civilian/**").hasRole("CIVILIAN")
                 // WebSocket connection handshakes
                 .requestMatchers("/ws/**", "/ws-direct/**").permitAll()
-                // All other business endpoints require verified officer JWT
+                // Ambulance reporting, editing, and alert dispatch strictly restricted to Police
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/alerts/**", "/api/ambulance/**").hasAnyRole("OFFICER", "POLICE")
+                .requestMatchers("/api/duty/**", "/api/location/confirm").hasAnyRole("OFFICER", "POLICE")
+                // Location reporting (both Civilian and Police roles can send live location updates)
+                .requestMatchers("/api/location/**", "/api/civilian/location/**").authenticated()
+                // All other business endpoints require authenticated session
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

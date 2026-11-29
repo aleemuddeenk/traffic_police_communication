@@ -72,7 +72,7 @@ function initUIEvents() {
   if (chooseLocBtn) chooseLocBtn.addEventListener('click', openManualLocationModal);
 
   const dutyChooseLocBtn = document.getElementById('dutyChooseLocationBtn');
-  if (dutyChooseLocBtn) dutyChooseLocBtn.addEventListener('click', openManualLocationModal);
+  if (dutyChooseLocBtn) dutyChooseLocBtn.addEventListener('click', startCenterPinMode);
 
   const useGpsBtn = document.getElementById('useDeviceGpsBtn');
   if (useGpsBtn) useGpsBtn.addEventListener('click', resetToDeviceGps);
@@ -82,6 +82,9 @@ function initUIEvents() {
 
   const confirmManualLocBtn = document.getElementById('confirmManualLocationBtn');
   if (confirmManualLocBtn) confirmManualLocBtn.addEventListener('click', confirmManualLocation);
+
+  const confirmLocBtn = document.getElementById('confirmLocationBtn');
+  if (confirmLocBtn) confirmLocBtn.addEventListener('click', handleConfirmPoliceLocation);
 
   // Hold-to-confirm dispatch
   initHoldToConfirm();
@@ -528,44 +531,158 @@ window.confirmManualLocation = confirmManualLocation;
 window.resetToDeviceGps = resetToDeviceGps;
 window.setPresetPosition = setPresetPosition;
 window.handleQuickStopAlert = handleQuickStopAlert;
+window.startCenterPinMode = startCenterPinMode;
+window.handleConfirmPoliceLocation = handleConfirmPoliceLocation;
 
-/* ── Duty management ───────────────────────────────────────── */
-async function handleStartDuty() {
+/* ── Delivery-App Center Pin Mode & Duty Management ─────────── */
+function startCenterPinMode() {
+  const pinOverlay = document.getElementById('centerPinOverlay');
+  const confirmBar = document.getElementById('confirmLocationBar');
+  const drawer = document.querySelector('.map-action-drawer');
+  const floatBar = document.getElementById('dutyFloatingBar');
+
+  if (pinOverlay) pinOverlay.style.display = 'flex';
+  if (confirmBar) confirmBar.style.display = 'flex';
+  if (drawer) drawer.style.display = 'none';
+  if (floatBar) floatBar.style.display = 'none';
+
+  if (AppState.officerMarker) {
+    AppState.officerMarker.setOpacity(0);
+  }
+
+  if (AppState.map) {
+    AppState.map.invalidateSize();
+    const center = AppState.map.getCenter();
+    updatePinCenterDisplay(center.lat, center.lng);
+
+    AppState.map.off('move', onMapMoveForPin);
+    AppState.map.on('move', onMapMoveForPin);
+  }
+}
+
+function onMapMoveForPin() {
+  if (!AppState.map) return;
+  const center = AppState.map.getCenter();
+  updatePinCenterDisplay(center.lat, center.lng);
+}
+
+function updatePinCenterDisplay(lat, lng) {
+  const el = document.getElementById('pinCenterCoords');
+  if (el) el.textContent = `Lat: ${lat.toFixed(4)}, Lon: ${lng.toFixed(4)}`;
+}
+
+async function handleConfirmPoliceLocation() {
+  if (!AppState.map) return;
+  const confirmBtn = document.getElementById('confirmLocationBtn');
+  if (confirmBtn) {
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Confirming...';
+  }
+
+  const center = AppState.map.getCenter();
+  const payload = {
+    latitude: center.lat,
+    longitude: center.lng,
+    heading: AppState.coords.heading || 0,
+    speed: AppState.coords.speed || 0
+  };
+
   try {
-    if (!AppState.simulated && 'geolocation' in navigator) {
-      try {
-        const pos = await new Promise((resolve, reject) => {
-          navigator.geolocation.getCurrentPosition(resolve, reject, {
-            enableHighAccuracy: true,
-            timeout: 5000
-          });
-        });
-        AppState.coords.lat     = pos.coords.latitude;
-        AppState.coords.lon     = pos.coords.longitude;
-        AppState.coords.heading = pos.coords.heading || 0;
-        AppState.coords.speed   = pos.coords.speed   || 0;
-      } catch (locErr) {
-        console.warn('GPS request timed out or denied, using central outpost coordinates');
-      }
-    }
-
-    const res = await fetch('/api/duty/start', {
+    const res = await fetch('/api/location/confirm', {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${AppState.token}` }
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${AppState.token}`
+      },
+      body: JSON.stringify(payload)
     });
 
-    if (!res.ok) throw new Error('Duty start failed');
+    if (!res.ok) {
+      await fetch('/api/duty/start', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${AppState.token}` }
+      });
+    }
 
+    AppState.coords.lat = center.lat;
+    AppState.coords.lon = center.lng;
+    AppState.isManualLocation = true;
     AppState.isOnDuty = true;
     updateHeaderStatus();
-    showScreen('dutyScreen');
-    initMap();
+
+    // Hide center pin overlay & confirm bar
+    const pinOverlay = document.getElementById('centerPinOverlay');
+    const confirmBar = document.getElementById('confirmLocationBar');
+    const drawer = document.querySelector('.map-action-drawer');
+    const floatBar = document.getElementById('dutyFloatingBar');
+
+    if (pinOverlay) pinOverlay.style.display = 'none';
+    if (confirmBar) confirmBar.style.display = 'none';
+    if (drawer) drawer.style.display = '';
+    if (floatBar) floatBar.style.display = '';
+
+    if (AppState.officerMarker) {
+      AppState.officerMarker.setLatLng([center.lat, center.lng]);
+      AppState.officerMarker.setOpacity(1);
+    }
+
+    updateCoordsDisplay();
+    updateLocationModeBadges();
+
     connectWebSocket();
     startLocationTracking();
     checkActiveAlerts();
-  } catch (e) {
-    document.getElementById('permissionDeniedNotice').hidden = false;
+
+    showToast('✓ Patrol location confirmed! Corridor monitoring active.');
+  } catch (err) {
+    console.error('Confirm location error:', err);
+    showToast('Unable to reach server to confirm location.');
+  } finally {
+    if (confirmBtn) {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = 'Confirm Location';
+    }
   }
+}
+
+async function handleStartDuty() {
+  const notice = document.getElementById('permissionDeniedNotice');
+  if (notice) notice.hidden = true;
+
+  if (!navigator.geolocation) {
+    if (notice) {
+      notice.textContent = 'Please allow location access to continue';
+      notice.hidden = false;
+    }
+    return;
+  }
+
+  let pos;
+  try {
+    pos = await new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: true,
+        timeout: 10000
+      });
+    });
+  } catch (locErr) {
+    console.warn('Geolocation permission denied or failed:', locErr);
+    if (notice) {
+      notice.textContent = 'Please allow location access to continue';
+      notice.hidden = false;
+    }
+    return; // Stop and do not proceed when permission is denied!
+  }
+
+  AppState.coords.lat     = pos.coords.latitude;
+  AppState.coords.lon     = pos.coords.longitude;
+  AppState.coords.heading = pos.coords.heading || 0;
+  AppState.coords.speed   = pos.coords.speed   || 0;
+
+  showScreen('dutyScreen');
+  initMap();
+  AppState.map.setView([AppState.coords.lat, AppState.coords.lon], 16);
+  startCenterPinMode();
 }
 
 async function handleEndDuty() {

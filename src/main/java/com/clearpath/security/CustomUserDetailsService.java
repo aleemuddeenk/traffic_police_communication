@@ -37,11 +37,13 @@ public class CustomUserDetailsService implements UserDetailsService {
             String phone = username.substring(CIVILIAN_PREFIX.length());
             Civilian civilian = civilianRepository.findByPhoneNumber(phone)
                     .orElseThrow(() -> new UsernameNotFoundException("Civilian not found: " + phone));
-            // Civilians have no password in the system; we pass a placeholder (no password auth flow for them)
             return new User(
                     username,
                     "{noop}OTP_AUTHENTICATED",
-                    Collections.singletonList(new SimpleGrantedAuthority(civilian.getRole()))
+                    java.util.List.of(
+                            new SimpleGrantedAuthority("ROLE_CIVILIAN"),
+                            new SimpleGrantedAuthority("CIVILIAN")
+                    )
             );
         } else {
             // Officer
@@ -50,7 +52,11 @@ public class CustomUserDetailsService implements UserDetailsService {
             return new User(
                     officer.getOfficerId(),
                     officer.getPasswordHash(),
-                    Collections.singletonList(new SimpleGrantedAuthority(officer.getRole()))
+                    java.util.List.of(
+                            new SimpleGrantedAuthority("ROLE_OFFICER"),
+                            new SimpleGrantedAuthority("ROLE_POLICE"),
+                            new SimpleGrantedAuthority("POLICE")
+                    )
             );
         }
     }

@@ -7,16 +7,19 @@ import com.clearpath.model.Officer;
 import com.clearpath.repository.OfficerRepository;
 import com.clearpath.service.AlertService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/alerts")
+@RequestMapping({"/api/alerts", "/api/ambulance"})
 public class AlertController {
 
     private final AlertService alertService;
@@ -27,11 +30,19 @@ public class AlertController {
         this.officerRepository = officerRepository;
     }
 
-    @PostMapping
+    @PostMapping({"", "/report"})
+    @PreAuthorize("hasAnyRole('OFFICER', 'POLICE')")
     public ResponseEntity<?> createAlert(
             @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody CreateAlertRequest request
     ) {
+        if (!isPolice(userDetails)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "error", "FORBIDDEN",
+                    "message", "Only traffic police officers are authorized to report an ambulance or set its direction."
+            ));
+        }
+
         Officer sender = getOfficer(userDetails);
         try {
             AlertResponseDto alert = alertService.triggerAlert(sender, request);
@@ -45,10 +56,18 @@ public class AlertController {
     }
 
     @PostMapping("/{id}/ack")
+    @PreAuthorize("hasAnyRole('OFFICER', 'POLICE')")
     public ResponseEntity<?> acknowledgeAlert(
             @AuthenticationPrincipal UserDetails userDetails,
             @PathVariable("id") Long alertId
     ) {
+        if (!isPolice(userDetails)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "error", "FORBIDDEN",
+                    "message", "Civilians are not authorized to acknowledge alerts."
+            ));
+        }
+
         Officer officer = getOfficer(userDetails);
         try {
             AlertAckResponseDto response = alertService.acknowledgeAlert(officer, alertId);
@@ -59,10 +78,18 @@ public class AlertController {
     }
 
     @PostMapping("/{id}/dismiss")
+    @PreAuthorize("hasAnyRole('OFFICER', 'POLICE')")
     public ResponseEntity<?> dismissAlert(
             @AuthenticationPrincipal UserDetails userDetails,
             @PathVariable("id") Long alertId
     ) {
+        if (!isPolice(userDetails)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "error", "FORBIDDEN",
+                    "message", "Civilians are not authorized to dismiss alerts."
+            ));
+        }
+
         Officer officer = getOfficer(userDetails);
         try {
             AlertAckResponseDto response = alertService.dismissAlert(officer, alertId);
@@ -72,11 +99,19 @@ public class AlertController {
         }
     }
 
-    @PostMapping("/{id}/complete")
+    @PostMapping({"/{id}/complete", "/{id}/close"})
+    @PreAuthorize("hasAnyRole('OFFICER', 'POLICE')")
     public ResponseEntity<?> completeAlert(
             @AuthenticationPrincipal UserDetails userDetails,
             @PathVariable("id") Long alertId
     ) {
+        if (!isPolice(userDetails)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "error", "FORBIDDEN",
+                    "message", "Only traffic police officers can mark an ambulance as passed."
+            ));
+        }
+
         Officer officer = getOfficer(userDetails);
         try {
             AlertAckResponseDto response = alertService.markAmbulancePassed(officer, alertId);
@@ -86,8 +121,12 @@ public class AlertController {
         }
     }
 
-    @GetMapping("/active")
+    @GetMapping({"", "/active"})
     public ResponseEntity<List<AlertResponseDto>> getActiveAlerts(@AuthenticationPrincipal UserDetails userDetails) {
+        if (!isPolice(userDetails)) {
+            // Civilian view: return active alerts or empty list
+            return ResponseEntity.ok(Collections.emptyList());
+        }
         Officer officer = getOfficer(userDetails);
         return ResponseEntity.ok(alertService.getActiveAlertsForOfficer(officer));
     }
@@ -101,8 +140,19 @@ public class AlertController {
 
     @GetMapping("/history")
     public ResponseEntity<List<AlertResponseDto>> getAlertHistory(@AuthenticationPrincipal UserDetails userDetails) {
+        if (!isPolice(userDetails)) {
+            return ResponseEntity.ok(Collections.emptyList());
+        }
         Officer officer = getOfficer(userDetails);
         return ResponseEntity.ok(alertService.getOfficerAlertHistory(officer));
+    }
+
+    private boolean isPolice(UserDetails userDetails) {
+        if (userDetails == null) return false;
+        return userDetails.getAuthorities().stream().anyMatch(a ->
+                a.getAuthority().equals("ROLE_OFFICER") ||
+                a.getAuthority().equals("ROLE_POLICE") ||
+                a.getAuthority().equals("POLICE"));
     }
 
     private Officer getOfficer(UserDetails userDetails) {

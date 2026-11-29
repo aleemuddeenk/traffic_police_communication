@@ -225,6 +225,15 @@ function connectCivilianWs() {
       updateCivStatus('Live', true);
       // Subscribe to civilian-specific alert queue
       civStompClient.subscribe('/user/queue/alerts', onCivilianAlert);
+      // Subscribe to global alerts topic for passed/cleared announcements
+      civStompClient.subscribe('/topic/alerts/global', (frame) => {
+        try {
+          const payload = JSON.parse(frame.body);
+          if (payload.type === 'ALERT_CLEARED' || payload.status === 'EXPIRED' || payload.status === 'PASSED') {
+            dismissCivAlert();
+          }
+        } catch (e) { /* ignore */ }
+      });
     },
     (err) => {
       updateCivStatus('Reconnecting…', false);
@@ -257,8 +266,14 @@ function showCivAlert(payload) {
   document.getElementById('civDistanceNum').textContent =
     metres >= 1000 ? (metres / 1000).toFixed(1) + ' km' : metres + ' m';
 
+  // "Move left and give way" prompt within short distance (<= 1 km / 1000 m)
+  const giveWayPrompt = document.getElementById('civGiveWayPrompt');
+  if (giveWayPrompt) {
+    giveWayPrompt.style.display = metres <= 1000 ? 'block' : 'none';
+  }
+
   // Direction (from, not to)
-  const fromDir = oppositeDirection(payload.direction);
+  const fromDir = payload.approachingFrom || oppositeDirection(payload.direction);
   document.getElementById('civAlertDirection').textContent = 'From ' + fromDir;
   document.getElementById('civAlertRoad').textContent = payload.roadName || '—';
   document.getElementById('civAlertStatus').textContent = 'Approaching';
@@ -280,6 +295,9 @@ function dismissCivAlert() {
   if (alertState) alertState.style.display = 'none';
   const safeState = document.getElementById('civSafeState');
   if (safeState) safeState.style.display = '';
+
+  const giveWayPrompt = document.getElementById('civGiveWayPrompt');
+  if (giveWayPrompt) giveWayPrompt.style.display = 'none';
 
   if (window.stopAmbulanceAlarm) window.stopAmbulanceAlarm();
   else if (window.ambulanceSiren) window.ambulanceSiren.stop();
@@ -330,8 +348,12 @@ function initCivAlertMap(ambLat, ambLon) {
 
 /* ── Location sharing ───────────────────────────────────────── */
 function startCivilianLocation() {
+  const locText = document.getElementById('civLocationText');
+  const locDot = document.getElementById('civLocationDot');
+
   if (!navigator.geolocation) {
-    document.getElementById('civLocationText').textContent = 'GPS not available';
+    if (locText) locText.textContent = 'Please allow location access to continue';
+    if (locDot) locDot.style.background = '#ef4444';
     return;
   }
 
@@ -341,9 +363,10 @@ function startCivilianLocation() {
     pos => {
       civMyLat = pos.coords.latitude;
       civMyLon = pos.coords.longitude;
-      document.getElementById('civLocationDot').style.background = '#16a34a';
-      document.getElementById('civLocationText').textContent =
-        'Sharing — ' + civMyLat.toFixed(4) + ', ' + civMyLon.toFixed(4);
+      if (locDot) locDot.style.background = '#16a34a';
+      if (locText) {
+        locText.textContent = 'Sharing — ' + civMyLat.toFixed(4) + ', ' + civMyLon.toFixed(4);
+      }
 
       sendCivLocation(civMyLat, civMyLon, pos.coords.heading, pos.coords.speed);
 
@@ -353,8 +376,10 @@ function startCivilianLocation() {
       }
     },
     err => {
-      document.getElementById('civLocationDot').style.background = '#f59e0b';
-      document.getElementById('civLocationText').textContent = 'Location unavailable';
+      if (locDot) locDot.style.background = '#ef4444';
+      if (locText) {
+        locText.textContent = 'Please allow location access to continue';
+      }
     },
     opts
   );
@@ -372,15 +397,27 @@ function startCivilianLocation() {
 
 async function sendCivLocation(lat, lon, heading, speed) {
   if (!civToken) return;
+  const payload = { latitude: lat, longitude: lon, heading: heading || 0, speed: speed || 0 };
   try {
-    await fetch('/api/civilian/location', {
+    const res = await fetch('/api/location/update', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + civToken
       },
-      body: JSON.stringify({ latitude: lat, longitude: lon, heading, speed })
+      body: JSON.stringify(payload)
     });
+    if (!res.ok) {
+      // Fallback endpoint
+      await fetch('/api/civilian/location', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + civToken
+        },
+        body: JSON.stringify(payload)
+      });
+    }
   } catch (e) { /* silent — will retry */ }
 }
 

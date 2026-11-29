@@ -194,13 +194,18 @@ public class AlertService {
             );
             if (eval.isEligible()) {
                 // Build a lightweight alert payload for the civilian
+                String approachingFrom = spatialMathService.degreesToCompass(headingDeg + 180);
+                long distMetres = Math.round(eval.distanceKm() * 1000);
                 Map<String, Object> civPayload = new LinkedHashMap<>();
                 civPayload.put("type", "AMBULANCE_APPROACHING");
                 civPayload.put("alertId", savedAlert.getId());
-                civPayload.put("message", "Ambulance approaching from the " + spatialMathService.degreesToCompass(headingDeg + 180) + " – please give way safely.");
-                civPayload.put("distance", Math.round(eval.distanceKm() * 1000));
+                civPayload.put("message", "Ambulance approaching from the " + approachingFrom + ", " + distMetres + " m");
+                civPayload.put("distance", distMetres);
                 civPayload.put("distanceKm", eval.distanceKm());
                 civPayload.put("direction", compassDirection);
+                civPayload.put("approachingFrom", approachingFrom);
+                civPayload.put("reportingOfficerId", sender.getOfficerId());
+                civPayload.put("reportingOfficerName", sender.getName());
                 civPayload.put("roadName", roadName != null ? roadName : "nearby road");
                 civPayload.put("headingDeg", headingDeg);
                 civPayload.put("ambulanceLat", request.latitude());
@@ -210,7 +215,8 @@ public class AlertService {
                 // Push to civilian's private channel: /user/CIV:{phoneNumber}/queue/alerts
                 String civDestinationUser = "CIV:" + civPing.getCivilian().getPhoneNumber();
                 messagingTemplate.convertAndSendToUser(civDestinationUser, "/queue/alerts", civPayload);
-                log.info("Civilian {} notified for alert #{}", civPing.getCivilian().getPhoneNumber(), savedAlert.getId());
+                log.info("Civilian {} notified for alert #{}: {} approaching from {}, {} m",
+                        civPing.getCivilian().getPhoneNumber(), savedAlert.getId(), sender.getOfficerId(), approachingFrom, distMetres);
             }
         }
 
@@ -305,8 +311,14 @@ public class AlertService {
                 "Ambulance has passed. Route is clear."
         );
 
-        // Broadcast to all participating officers
+        // Broadcast to all participating officers and civilians
         messagingTemplate.convertAndSend("/topic/alerts/" + alert.getId(), updateDto);
+        messagingTemplate.convertAndSend("/topic/alerts/global", Map.of(
+                "type", "ALERT_CLEARED",
+                "alertId", alert.getId(),
+                "status", AlertStatus.PASSED.name(),
+                "message", "Ambulance has passed. No ambulance nearby."
+        ));
         auditService.logAction(alert.getId(), "AMBULANCE_PASSED", sender.getOfficerId(), "Sender marked ambulance passed");
 
         return updateDto;
@@ -329,6 +341,12 @@ public class AlertService {
                     "Alert has expired."
             );
             messagingTemplate.convertAndSend("/topic/alerts/" + alert.getId(), updateDto);
+            messagingTemplate.convertAndSend("/topic/alerts/global", Map.of(
+                    "type", "ALERT_CLEARED",
+                    "alertId", alert.getId(),
+                    "status", AlertStatus.EXPIRED.name(),
+                    "message", "Alert has expired. No ambulance nearby."
+            ));
             log.info("Expired active alert #{}", alert.getId());
         }
     }
