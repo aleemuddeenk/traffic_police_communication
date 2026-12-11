@@ -4,25 +4,25 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>ClearPath — Ambulance Alert System</title>
-  <meta name="description" content="ClearPath: Real-time ambulance alert system for traffic police and civilians.">
-  <meta name="theme-color" content="#1354C4">
+  <meta name="description" content="ClearPath: Real-time V2V ambulance alert system for traffic police and civilians.">
+  <meta name="theme-color" content="#0D1B2A">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="manifest" href="/manifest.json">
 
-  <!-- Fonts: Syne (display) + Source Sans 3 (body) -->
+  <!-- Fonts: Public Sans (authoritative civic UI) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- Leaflet -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
   <!-- App stylesheet -->
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261211a">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261211b">
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v9') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v10') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -32,49 +32,88 @@
 <body>
 
   <!-- ═══════════════════════════════════════════════════════
-       SCREEN 0: ROLE CHOOSER (shown first)
+       SCREEN 0: ROLE CHOOSER (Stitch Design System)
        ═══════════════════════════════════════════════════════ -->
   <div id="roleChooserScreen" class="screen screen-login" aria-label="Choose how you want to continue">
 
     <div class="login-pane-form">
-      <div class="login-brand">
-        <svg class="login-badge-icon" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <path d="M16 2L4 7v9c0 6.6 5.2 12.8 12 14.4C22.8 28.8 28 22.6 28 16V7L16 2z" fill="#1354C4"/>
-          <path d="M12 16l3 3 5-5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <div>
-          <div class="login-brand-name">ClearPath</div>
-          <div class="login-brand-sub">Ambulance Alert System</div>
+      <div class="login-topbar">
+        <div class="login-brand" style="margin-bottom:0;">
+          <div class="brand-badge-box brand-badge-blue">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2L4 5.5v6.5c0 5 3.4 9.6 8 11 4.6-1.4 8-6 8-11V5.5L12 2z" fill="#fff"/>
+              <path d="M9.5 12l2 2 3.5-3.5" stroke="#1354C4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div>
+            <div class="login-brand-name">ClearPath</div>
+            <div class="login-brand-sub">Ambulance Alert System</div>
+          </div>
+        </div>
+        <div class="v2v-ready-pill">
+          <span class="v2v-ready-dot"></span>
+          <span>V2V READY</span>
         </div>
       </div>
 
-      <h1 class="login-heading">Who are you?</h1>
-      <p class="login-subtext">Choose how you want to use ClearPath. Each role has different access.</p>
+      <h1 class="login-heading" style="margin-top:24px;">Who are you?</h1>
+      <p class="login-subtext">Select your role to continue. Access permissions are enforced per role.</p>
 
-      <div class="role-chooser-grid">
+      <div class="role-chooser-grid role-chooser-stack">
         <button type="button" class="role-chooser-card" id="choosePoliceBtn" onclick="showPoliceLogin()">
-          <div class="role-chooser-icon">
-            <svg width="36" height="36" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <path d="M16 2L4 7v9c0 6.6 5.2 12.8 12 14.4C22.8 28.8 28 22.6 28 16V7L16 2z" fill="#1354C4"/>
-              <path d="M12 16l3 3 5-5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <div class="role-card-row">
+            <div class="role-icon-box role-icon-blue">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2L4 5.5v6.5c0 5 3.4 9.6 8 11 4.6-1.4 8-6 8-11V5.5L12 2z"/>
+              </svg>
+            </div>
+            <div class="role-card-body">
+              <div class="role-card-title-row">
+                <span class="role-chooser-label">Traffic Police</span>
+                <span class="role-badge role-badge-blue">DISPATCH ACCESS</span>
+              </div>
+              <div class="role-chooser-desc">Spot ambulances, set travel direction, and alert vehicles up to 3 km ahead.</div>
+            </div>
+            <svg class="role-chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M7.5 4.5l5.5 5.5-5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
-          <div class="role-chooser-label">Traffic Police</div>
-          <div class="role-chooser-desc">Report ambulances. Control alerts. Full dispatch access.</div>
         </button>
 
         <button type="button" class="role-chooser-card" id="chooseCivilianBtn" onclick="showCivilianLogin()">
-          <div class="role-chooser-icon" style="color:#C72020;">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-              <circle cx="9" cy="7" r="4"/>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          <div class="role-card-row">
+            <div class="role-icon-box role-icon-red">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="2"/>
+                <path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/>
+              </svg>
+            </div>
+            <div class="role-card-body">
+              <div class="role-card-title-row">
+                <span class="role-chooser-label">Civilian</span>
+                <span class="role-badge role-badge-red">VIEW-ONLY ALERTS</span>
+              </div>
+              <div class="role-chooser-desc">Share GPS silently and receive instant siren alerts when an ambulance approaches.</div>
+            </div>
+            <svg class="role-chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M7.5 4.5l5.5 5.5-5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
-          <div class="role-chooser-label">Civilian</div>
-          <div class="role-chooser-desc">Receive real-time alerts when an ambulance is approaching you.</div>
         </button>
+      </div>
+
+      <!-- Dark Navy V2V Banner -->
+      <div class="v2v-navy-banner">
+        <div class="v2v-navy-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/>
+            <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/>
+            <circle cx="12" cy="12" r="2"/>
+            <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/>
+            <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>
+          </svg>
+        </div>
+        <div class="v2v-navy-text">Forward-Cone V2V Alerting • 3 km ahead • No vehicle hardware required</div>
       </div>
 
       <footer class="login-footer">
@@ -84,7 +123,7 @@
       </footer>
     </div>
 
-    <!-- Right pane: animated map illustration -->
+    <!-- Right pane: animated map illustration on desktop -->
     <div class="login-pane-map" aria-hidden="true">
       <canvas id="loginMapCanvas" class="login-map-canvas"></canvas>
       <div class="login-map-caption">
@@ -97,70 +136,73 @@
   <!-- ═══════════════════════════════════════════════════════
        SCREEN 1: POLICE LOGIN
        ═══════════════════════════════════════════════════════ -->
-  <div id="loginScreen" class="screen screen-login" aria-label="Officer login" style="display:none;">
+  <div id="loginScreen" class="screen screen-login screen-auth-single" aria-label="Officer login" style="display:none;">
 
-    <!-- Left pane: form -->
     <div class="login-pane-form">
-      <div class="login-brand">
-        <svg class="login-badge-icon" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <path d="M16 2L4 7v9c0 6.6 5.2 12.8 12 14.4C22.8 28.8 28 22.6 28 16V7L16 2z" fill="#1354C4"/>
-          <path d="M12 16l3 3 5-5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <div>
-          <div class="login-brand-name">ClearPath</div>
-          <div class="login-brand-sub">Traffic Police Dispatch</div>
+      <div class="login-topbar">
+        <button type="button" class="login-back-btn" style="margin-bottom:0;" onclick="showRoleChooser()">← Back</button>
+        <div class="login-brand" style="margin-bottom:0;">
+          <div class="brand-badge-box brand-badge-tint-blue">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#1354C4" aria-hidden="true">
+              <path d="M12 2L4 5.5v6.5c0 5 3.4 9.6 8 11 4.6-1.4 8-6 8-11V5.5L12 2z"/>
+            </svg>
+          </div>
+          <div style="text-align:right;">
+            <div class="login-brand-name">ClearPath</div>
+            <div class="login-brand-sub">Traffic Police Dispatch</div>
+          </div>
         </div>
       </div>
 
-      <button type="button" class="login-back-btn" onclick="showRoleChooser()">← Back</button>
-
-      <h1 class="login-heading">Officer login</h1>
-      <p class="login-subtext">Authorised personnel only. Enter your department credentials to access the dispatch terminal.</p>
+      <h1 class="login-heading" style="margin-top:24px;">Officer login</h1>
+      <p class="login-subtext">Authorised personnel only. Enter department credentials to access dispatch.</p>
 
       <div id="loginErrorMsg" class="login-error" role="alert" hidden></div>
 
-      <form id="loginForm" onsubmit="return false;" novalidate>
-        <div class="field-group">
-          <label class="field-label" for="officerIdInput">Officer ID</label>
-          <input type="text" id="officerIdInput" class="field-input" placeholder="e.g. POLICE-101" required autocomplete="username">
-        </div>
+      <div class="auth-form-card">
+        <form id="loginForm" onsubmit="return false;" novalidate>
+          <div class="field-group">
+            <label class="field-label" for="officerIdInput">Officer ID</label>
+            <input type="text" id="officerIdInput" class="field-input" placeholder="e.g. POLICE-101" required autocomplete="username">
+          </div>
 
-        <div class="field-group">
-          <label class="field-label" for="passwordInput">Password</label>
-          <input type="password" id="passwordInput" class="field-input" placeholder="Enter password" value="password123" required autocomplete="current-password">
-        </div>
+          <div class="field-group">
+            <label class="field-label" for="passwordInput">Password</label>
+            <input type="password" id="passwordInput" class="field-input" placeholder="Enter password" value="password123" required autocomplete="current-password">
+          </div>
 
-        <button type="button" id="loginBtn" class="btn-primary-lg">
-          Verify and enter
-        </button>
-      </form>
+          <button type="button" id="loginBtn" class="btn-primary-lg" style="margin-bottom:0;">
+            Verify and enter
+          </button>
+        </form>
+      </div>
 
-      <!-- Dev-only selector: hidden behind a toggle -->
-      <div class="dev-toggle-wrap">
+      <!-- Dev-only selector: collapsible testing shortcuts card -->
+      <div class="dev-toggle-wrap dev-shortcuts-card">
         <button type="button" class="dev-toggle-btn" id="devToggleBtn" aria-expanded="false" aria-controls="devSelector">
-          <span class="dev-toggle-label">Testing shortcuts</span>
+          <span class="dev-toggle-label">⚡ Testing shortcuts</span>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <div id="devSelector" class="dev-selector" hidden>
           <p class="dev-note">Select a seeded officer profile to prefill credentials.</p>
           <div class="demo-pills">
             <button type="button" class="demo-pill" onclick="fillCredentials('POLICE-101', 'Inspector Rajesh Kumar (Poonamallee)')">
-              <strong>POLICE-101</strong>
-              <span>Insp. Rajesh Kumar — Poonamallee</span>
+              <div><strong>POLICE-101</strong> <span>— Insp. Rajesh Kumar — Poonamallee</span></div>
+              <span class="demo-arrow">→</span>
             </button>
             <button type="button" class="demo-pill" onclick="fillCredentials('POLICE-102', 'SI Vikram Singh (Poonamallee High Rd)')">
-              <strong>POLICE-102</strong>
-              <span>SI Vikram Singh — Poonamallee</span>
+              <div><strong>POLICE-102</strong> <span>— SI Vikram Singh</span></div>
+              <span class="demo-arrow">→</span>
             </button>
             <button type="button" class="demo-pill" onclick="fillCredentials('POLICE-103', 'HC Anita Sharma (Outer Ring Rd)')">
-              <strong>POLICE-103</strong>
-              <span>HC Anita Sharma — Outer Ring Rd</span>
+              <div><strong>POLICE-103</strong> <span>— HC Anita Sharma</span></div>
+              <span class="demo-arrow">→</span>
             </button>
           </div>
         </div>
       </div>
 
-      <footer class="login-footer">
+      <footer class="login-footer" style="justify-content:center;">
         <a href="/privacy.html" class="footer-link">Privacy policy</a>
         <span aria-hidden="true">·</span>
         <a href="/terms.html" class="footer-link">Terms</a>
@@ -173,15 +215,16 @@
        ═══════════════════════════════════════════════════════ -->
   <div id="homeScreen" class="screen screen-home" style="display:none;" aria-label="Home">
 
-    <header class="app-header" role="banner">
+    <header class="app-header app-header-navy" role="banner">
       <div class="header-brand">
-        <svg width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <path d="M16 2L4 7v9c0 6.6 5.2 12.8 12 14.4C22.8 28.8 28 22.6 28 16V7L16 2z" fill="#1354C4"/>
-          <path d="M12 16l3 3 5-5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+        <div class="brand-badge-sm">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true">
+            <path d="M12 2L4 5.5v6.5c0 5 3.4 9.6 8 11 4.6-1.4 8-6 8-11V5.5L12 2z"/>
+          </svg>
+        </div>
         <span class="header-brand-name">ClearPath</span>
       </div>
-      <div id="headerStatusBadge" class="status-chip" role="status">
+      <div id="headerStatusBadge" class="status-chip status-chip-navy" role="status">
         <span class="status-dot"></span>
         <span id="headerStatusText">Offline</span>
       </div>
@@ -206,11 +249,11 @@
       <!-- Location permission explanation -->
       <div id="locationPermissionCard" class="permission-card">
         <div class="permission-card-icon" aria-hidden="true">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1354C4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 1 7 7c0 5.25-7 13-7 13S5 14.25 5 9a7 7 0 0 1 7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1354C4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 1 7 7c0 5.25-7 13-7 13S5 14.25 5 9a7 7 0 0 1 7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
         </div>
         <div>
           <div class="permission-card-title">Location access needed</div>
-          <div class="permission-card-body">ClearPath uses your GPS position to calculate distances from approaching ambulances. Your coordinates are shared only while you are on active duty.</div>
+          <div class="permission-card-body">ClearPath asks for GPS permission when you start duty, then lets you fine-tune your exact patrol spot on the map.</div>
         </div>
       </div>
 
@@ -221,7 +264,7 @@
           <span id="homeLocModeBadge" class="loc-mode-badge loc-mode-gps">Live GPS</span>
         </div>
         <p class="location-setup-desc">
-          Current post: <strong id="homeLocationDisplay">13.0489° N, 80.1084° E (Poonamallee Post)</strong>
+          Current post: <strong id="homeLocationDisplay" class="tabular-nums">Waiting for GPS confirmation</strong>
         </p>
         <div class="location-setup-actions">
           <button type="button" id="chooseLocationOnMapBtn" class="btn-pick-map">
@@ -255,16 +298,17 @@
   </div>
 
   <!-- ═══════════════════════════════════════════════════════
-       SCREEN 3: DUTY / LIVE MAP
+       SCREEN 3: DUTY / LIVE MAP + DELIVERY PIN
        ═══════════════════════════════════════════════════════ -->
   <div id="dutyScreen" class="screen screen-duty" style="display:none;" aria-label="Active duty">
 
     <header class="app-header app-header-duty" role="banner">
       <div class="header-brand">
-        <svg width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <path d="M16 2L4 7v9c0 6.6 5.2 12.8 12 14.4C22.8 28.8 28 22.6 28 16V7L16 2z" fill="#1354C4"/>
-          <path d="M12 16l3 3 5-5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+        <div class="brand-badge-sm">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true">
+            <path d="M12 2L4 5.5v6.5c0 5 3.4 9.6 8 11 4.6-1.4 8-6 8-11V5.5L12 2z"/>
+          </svg>
+        </div>
         <span class="header-brand-name">ClearPath</span>
       </div>
       <div id="headerStatusBadge" class="status-chip status-chip-duty" role="status">
@@ -281,7 +325,7 @@
       <!-- Delivery-app style fixed center pin overlay -->
       <div id="centerPinOverlay" class="center-pin-overlay" style="display:none;" aria-hidden="true">
         <div class="pin-marker">
-          <svg width="40" height="50" viewBox="0 0 24 32" fill="none">
+          <svg width="42" height="52" viewBox="0 0 24 32" fill="none">
             <path d="M12 0C5.37 0 0 5.37 0 12c0 9 12 20 12 20s12-11 12-20c0-6.63-5.37-12-12-12z" fill="#1354C4"/>
             <circle cx="12" cy="11" r="5" fill="#fff"/>
             <circle cx="12" cy="11" r="2.5" fill="#1354C4"/>
@@ -294,8 +338,8 @@
       <!-- Bottom floating bar for confirming location -->
       <div id="confirmLocationBar" class="confirm-location-bar" style="display:none;">
         <div class="confirm-location-info">
-          <div class="confirm-location-title">📍 Position Pin at Your Spot</div>
-          <div id="pinCenterCoords" class="confirm-location-coords">Lat: 0.0000, Lon: 0.0000</div>
+          <div class="confirm-location-title">Position Pin at Your Spot</div>
+          <div id="pinCenterCoords" class="confirm-location-coords tabular-nums">Lat: 0.0000, Lon: 0.0000</div>
         </div>
         <button type="button" id="confirmLocationBtn" class="btn-confirm-location-primary">
           Confirm Location
@@ -309,14 +353,14 @@
             <span id="currentRoadName" class="road-name-tag">Corridor monitoring active</span>
             <span id="dutyLocModeBadge" class="loc-mode-badge loc-mode-gps">GPS</span>
           </div>
-          <span id="currentCoords" class="gps-coords-tag">Lat: 0.0000, Lon: 0.0000</span>
+          <span id="currentCoords" class="gps-coords-tag tabular-nums">Lat: 0.0000, Lon: 0.0000</span>
         </div>
         <div class="map-floating-actions">
           <button type="button" id="dutyChooseLocationBtn" class="btn-float-map" title="Choose location on map">
-            🗺️ Pick on Map
+            Pick on Map
           </button>
           <button type="button" id="dutyResetGpsBtn" class="btn-float-gps" style="display:none;" title="Switch back to live device GPS">
-            📡 Live GPS
+            Live GPS
           </button>
         </div>
       </div>
@@ -339,12 +383,12 @@
         <div class="sender-roads-line">
           Roads alerted: <span id="senderConnectingRoads" class="sender-roads-val">Scanning...</span>
         </div>
-        <button type="button" id="ambulancePassedBtn" class="btn-passed">Ambulance passed — clear corridor</button>
+        <button type="button" id="ambulancePassedBtn" class="btn-passed">✓ Ambulance passed — clear corridor</button>
       </div>
 
-      <!-- Main emergency button with hold-to-confirm -->
+      <!-- Main emergency button -->
       <button type="button" id="openTriggerModalBtn" class="btn-ambulance-spotted" aria-label="Ambulance spotted — open dispatch">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
         Ambulance spotted
       </button>
     </div>
@@ -356,7 +400,7 @@
   <div id="triggerModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="triggerModalTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="triggerModalTitle" class="modal-title">Dispatch alert</h2>
+        <h2 id="triggerModalTitle" class="modal-title">Dispatch corridor alert</h2>
         <button type="button" class="modal-close" onclick="closeTriggerModal()" aria-label="Close">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
@@ -364,12 +408,12 @@
 
       <div class="modal-body">
         <p class="modal-instruction">
-          Which direction is the ambulance facing or travelling? Officers within 3 km ahead will be alerted to clear the road.
+          Which direction is the ambulance travelling? Police and civilians within 3 km ahead will be alerted.
         </p>
 
         <!-- Visual compass dial -->
         <fieldset class="compass-fieldset" aria-label="Ambulance heading direction">
-          <legend class="field-label">Ambulance heading</legend>
+          <legend class="field-label">Select corridor direction</legend>
           <div class="compass-ring">
             <div class="compass-inner">
               <div class="compass-needle" id="compassNeedle" aria-hidden="true"></div>
@@ -444,7 +488,7 @@
         <div class="picker-coords-bar">
           <div>
             <span style="font-size:0.75rem; color:#64748B; display:block;">Selected Coordinates</span>
-            <strong id="pickerCoordsLabel">13.0489° N, 80.1084° E</strong>
+            <strong id="pickerCoordsLabel" class="tabular-nums">13.0489° N, 80.1084° E</strong>
           </div>
           <button type="button" class="btn-secondary-xs" onclick="centerPickerOnUserGps()">
             🎯 My GPS
@@ -471,58 +515,63 @@
   </div>
 
   <!-- ═══════════════════════════════════════════════════════
-       FULL-SCREEN SIREN ALERT (RECEIVER)
+       FULL-SCREEN SIREN ALERT (RECEIVER POLICE — STITCH)
        ═══════════════════════════════════════════════════════ -->
   <div id="sirenAlertOverlay" class="siren-alert-container" role="alertdialog" aria-modal="true" aria-labelledby="sirenTitle" aria-live="assertive">
 
-    <!-- Pulsing header rings -->
-    <div class="siren-pulse-ring" aria-hidden="true"></div>
-    <div class="siren-pulse-ring siren-pulse-ring--2" aria-hidden="true"></div>
-
-    <!-- PROMINENT STICKY TOP STOP ALARM / OK BUTTON (NEVER MISS ON MOBILE) -->
+    <!-- PROMINENT STICKY TOP STOP ALARM / OFF BUTTON -->
     <div class="siren-sticky-top">
       <button type="button" id="quickStopSirenBtn" class="btn-siren-stop-top" aria-label="Stop alarm and vibration">
-        <span class="stop-icon" aria-hidden="true">🛑</span>
-        <span>OK — STOP ALARM</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+          <line x1="23" y1="9" x2="17" y2="15"/>
+          <line x1="17" y1="9" x2="23" y2="15"/>
+        </svg>
+        <span>STOP ALARM (OFF)</span>
       </button>
     </div>
 
     <div class="siren-header-banner">
-      <div class="siren-title" id="sirenTitle">Ambulance approaching</div>
+      <div class="siren-priority-badge">
+        <span class="siren-priority-dot"></span>
+        <span>V2V PRIORITY SIREN</span>
+      </div>
+      <div class="siren-title" id="sirenTitle">AMBULANCE APPROACHING</div>
       <div class="siren-subtitle">Clear the road immediately</div>
     </div>
 
-    <!-- Big live distance number -->
-    <div class="siren-distance-block" aria-live="polite">
-      <div id="alertDistanceVal" class="siren-distance-num">0.00 km</div>
+    <!-- Big dark-navy distance readout card -->
+    <div class="siren-distance-card" aria-live="polite">
+      <div id="alertDistanceVal" class="siren-distance-num tabular-nums">0.00 km</div>
       <div class="siren-distance-label">away and approaching</div>
     </div>
 
-    <!-- Details -->
+    <!-- Crisp white structured detail card -->
     <div class="siren-info-card">
-      <div class="siren-row">
-        <span class="siren-row-label">Spotted by</span>
-        <span id="alertSenderName" class="siren-row-val">Inspector Rajesh Kumar</span>
+      <div class="siren-detail-header">
+        <div>
+          <div class="siren-detail-kicker">SPOTTED BY</div>
+          <div id="alertSenderName" class="siren-detail-name">Inspector Rajesh Kumar</div>
+        </div>
+        <span id="alertSenderBadge" class="siren-badge-chip">TR-901 — Poonamallee</span>
       </div>
-      <div class="siren-row">
-        <span class="siren-row-label">Badge</span>
-        <span id="alertSenderBadge" class="siren-row-val">TR-901 — Poonamallee</span>
-      </div>
-      <div class="siren-row">
-        <span class="siren-row-label">Road</span>
-        <span id="alertRoadName" class="siren-row-val">Poonamallee Trunk Road Corridor</span>
-      </div>
-      <div class="siren-row">
-        <span class="siren-row-label">Heading</span>
-        <span id="alertHeadingVal" class="siren-row-val">North</span>
-      </div>
-    </div>
 
-    <!-- Junctions to clear -->
-    <div class="siren-junctions">
-      <div class="siren-junctions-label">Junctions to clear</div>
-      <div id="alertConnectingRoadsList" class="connecting-roads-badge-list">
-        <span class="connecting-road-badge">Poonamallee Bypass</span>
+      <div class="siren-detail-grid">
+        <div>
+          <div class="siren-detail-kicker">ROAD</div>
+          <div id="alertRoadName" class="siren-detail-val">Poonamallee High Road</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="siren-detail-kicker">HEADING</div>
+          <div id="alertHeadingVal" class="siren-detail-val">North (0°)</div>
+        </div>
+      </div>
+
+      <div class="siren-junctions-inside">
+        <div class="siren-detail-kicker" style="margin-bottom:8px;">JUNCTIONS TO CLEAR</div>
+        <div id="alertConnectingRoadsList" class="connecting-roads-badge-list">
+          <span class="connecting-road-badge">Poonamallee Bypass</span>
+        </div>
       </div>
     </div>
 
@@ -532,57 +581,65 @@
         ✓ OK — I AM CLEARING THE ROAD
       </button>
       <button type="button" id="dismissAlertBtn" class="btn-dismiss-alert">
-        ✕ OK — Stop Alarm &amp; Dismiss
+        Stop Alarm &amp; Dismiss
       </button>
     </div>
   </div>
 
   <!-- ═══════════════════════════════════════════════════════
-       CIVILIAN SCREEN A: OTP LOGIN
+       CIVILIAN SCREEN A: OTP LOGIN (STITCH)
        ═══════════════════════════════════════════════════════ -->
   <div id="civilianLoginScreen" class="screen screen-login" aria-label="Civilian login" style="display:none;">
     <div class="login-pane-form">
-      <div class="login-brand">
-        <svg class="login-badge-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#C72020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
-        </svg>
-        <div>
-          <div class="login-brand-name">ClearPath</div>
-          <div class="login-brand-sub">Civilian Alert Receiver</div>
+      <div class="login-topbar">
+        <button type="button" class="login-back-btn" style="margin-bottom:0;" onclick="showRoleChooser()">← Back</button>
+        <div class="login-brand" style="margin-bottom:0;">
+          <div class="brand-badge-box brand-badge-blue">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+          </div>
+          <div style="text-align:right;">
+            <div class="login-brand-name">ClearPath</div>
+            <div class="login-brand-sub">Civilian Alert Receiver</div>
+          </div>
         </div>
       </div>
 
-      <button type="button" class="login-back-btn" onclick="showRoleChooser()">← Back</button>
-
-      <h1 class="login-heading">Civilian login</h1>
-      <p class="login-subtext">Enter your mobile number. We'll send a one-time code to verify it's you.</p>
+      <h1 class="login-heading" style="margin-top:24px;">Civilian login</h1>
+      <p class="login-subtext">Enter your mobile number to receive real-time ambulance approach alerts.</p>
 
       <div id="civLoginErrorMsg" class="login-error" role="alert" hidden></div>
 
-      <!-- Step 1: phone -->
-      <div id="civPhoneStep">
-        <div class="field-group">
-          <label class="field-label" for="civPhoneInput">Mobile number</label>
-          <input type="tel" id="civPhoneInput" class="field-input" placeholder="+91 98765 43210" autocomplete="tel">
+      <div class="auth-form-card">
+        <!-- Step 1: phone -->
+        <div id="civPhoneStep">
+          <div class="field-group">
+            <label class="field-label" for="civPhoneInput">Mobile number</label>
+            <input type="tel" id="civPhoneInput" class="field-input" placeholder="+91 98765 43210" autocomplete="tel">
+          </div>
+          <button type="button" id="civSendOtpBtn" class="btn-primary-lg" style="margin-bottom:0;">Send OTP</button>
         </div>
-        <button type="button" id="civSendOtpBtn" class="btn-primary-lg">Send OTP</button>
+
+        <!-- Step 2: OTP -->
+        <div id="civOtpStep" style="display:none;">
+          <div class="otp-sent-notice" id="civOtpSentNotice">OTP sent to <strong id="civOtpPhoneDisplay"></strong></div>
+          <div id="civDemoOtpBox" class="demo-otp-box" style="display:none;">
+            ℹ️ Test / Demo OTP: <strong id="civDemoOtpVal"></strong>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="civOtpInput">6-digit verification code</label>
+            <input type="text" id="civOtpInput" class="field-input field-input-otp tabular-nums" placeholder="123456" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
+          </div>
+          <button type="button" id="civVerifyOtpBtn" class="btn-primary-lg">Verify and enter →</button>
+          <button type="button" class="btn-link-muted" onclick="civGoBackToPhone()">Change number</button>
+        </div>
       </div>
 
-      <!-- Step 2: OTP -->
-      <div id="civOtpStep" style="display:none;">
-        <div class="otp-sent-notice" id="civOtpSentNotice">OTP sent to <strong id="civOtpPhoneDisplay"></strong></div>
-        <div id="civDemoOtpBox" class="demo-otp-box" style="display:none;">
-          Demo OTP: <strong id="civDemoOtpVal"></strong>
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="civOtpInput">Enter 6-digit OTP</label>
-          <input type="text" id="civOtpInput" class="field-input field-input-otp" placeholder="000000" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
-        </div>
-        <button type="button" id="civVerifyOtpBtn" class="btn-primary-lg">Verify and enter</button>
-        <button type="button" class="btn-ghost" style="margin-top:8px;" onclick="civGoBackToPhone()">Change number</button>
-      </div>
+      <div class="civ-login-note">No vehicle hardware required — GPS permission requested on next screen.</div>
 
-      <footer class="login-footer">
+      <footer class="login-footer" style="justify-content:center;">
         <a href="/privacy.html" class="footer-link">Privacy policy</a>
         <span aria-hidden="true">·</span>
         <a href="/terms.html" class="footer-link">Terms</a>
@@ -599,16 +656,18 @@
   </div>
 
   <!-- ═══════════════════════════════════════════════════════
-       CIVILIAN SCREEN B: DASHBOARD
+       CIVILIAN SCREEN B: VIEW-ONLY DASHBOARD (STITCH)
        ═══════════════════════════════════════════════════════ -->
   <div id="civilianDashScreen" class="screen civ-dash" aria-label="Civilian dashboard" style="display:none;">
 
     <header class="app-header" role="banner">
       <div class="header-brand">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C72020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
-        </svg>
-        <span class="header-brand-name">ClearPath</span>
+        <div class="brand-badge-box brand-badge-tint-red" style="width:34px; height:34px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B81217" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+          </svg>
+        </div>
+        <span class="header-brand-name" style="color:var(--ink);">ClearPath</span>
       </div>
       <div id="civStatusChip" class="status-chip" role="status">
         <span class="status-dot"></span>
@@ -620,92 +679,104 @@
       </button>
     </header>
 
-    <!-- Normal state: safe -->
+    <!-- Normal state: safe (View-Only) -->
     <div id="civSafeState" class="civ-safe-state">
-      <div class="civ-safe-icon" aria-hidden="true">
-        <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
-          <circle cx="28" cy="28" r="28" fill="#E8F0FD"/>
-          <path d="M28 10L10 18v13c0 9.9 7.8 19.2 18 21.6C38.2 50.2 46 40.9 46 31V18L28 10z" fill="#1354C4"/>
-          <path d="M22 28l4.5 4.5 7.5-7.5" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <div class="civ-safe-icon-card" aria-hidden="true">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2L4 5.5v6.5c0 5 3.4 9.6 8 11 4.6-1.4 8-6 8-11V5.5L12 2z" fill="#1354C4"/>
+          <path d="M9.5 12l2 2 3.5-3.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </div>
       <div class="civ-safe-title">No ambulance nearby</div>
       <div class="civ-safe-body">No ambulance alerts in your area right now. Location sharing is active.</div>
-      <div id="civLocationStatus" class="civ-location-status">
-        <span id="civLocationDot" class="status-dot"></span>
-        <span id="civLocationText">Locating you…</span>
-      </div>
 
-      <div class="civ-center-actions">
-        <button type="button" id="civCenterLogoutBtn" class="btn-civ-center-logout">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          Log out
-        </button>
+      <div id="civLocationStatus" class="civ-location-pill">
+        <span id="civLocationDot" class="status-dot"></span>
+        <span id="civLocationText" class="tabular-nums">Locating you…</span>
       </div>
 
       <div class="civ-user-card">
-        <div class="civ-phone-label">Logged in as <strong id="civUserPhoneDisplay">—</strong></div>
-        <button type="button" id="civBottomLogoutBtn" class="btn-logout-secondary">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          Logout from device
+        <div class="civ-session-row">
+          <div class="civ-session-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1354C4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+              <line x1="12" y1="18" x2="12.01" y2="18"/>
+            </svg>
+          </div>
+          <div style="text-align:left;">
+            <div class="civ-session-kicker">ACTIVE SESSION</div>
+            <div class="civ-phone-label">Logged in as <strong id="civUserPhoneDisplay">—</strong></div>
+          </div>
+        </div>
+        <div class="civ-session-divider"></div>
+        <button type="button" id="civCenterLogoutBtn" class="btn-civ-center-logout">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Log out
         </button>
+        <button type="button" id="civBottomLogoutBtn" style="display:none;" aria-hidden="true">Logout</button>
       </div>
     </div>
 
-    <!-- Alert state: ambulance approaching -->
+    <!-- Alert state: ambulance approaching (View-Only, Stitch Design) -->
     <div id="civAlertState" class="civ-alert-state" style="display:none;" role="alertdialog" aria-modal="false" aria-label="Ambulance approaching alert">
-      <div class="civ-siren-rings" aria-hidden="true">
-        <div class="civ-ring civ-ring-1"></div>
-        <div class="civ-ring civ-ring-2"></div>
-        <div class="civ-ring civ-ring-3"></div>
-      </div>
+      <!-- Top Emergency Red Hero Banner -->
+      <div class="civ-alert-hero">
+        <div class="siren-sticky-top" style="max-width:440px; margin:0 auto 14px;">
+          <button type="button" class="btn-siren-stop-top" onclick="dismissCivAlert()" aria-label="Stop alarm and vibration">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+            <span>OK — STOP ALARM</span>
+          </button>
+        </div>
 
-      <!-- Sticky top stop button for civilian -->
-      <div class="siren-sticky-top" style="max-width:100%; margin-bottom:12px;">
-        <button type="button" class="btn-siren-stop-top" onclick="dismissCivAlert()" aria-label="Stop alarm and vibration">
-          <span class="stop-icon" aria-hidden="true">🛑</span>
-          <span>OK — STOP ALARM</span>
-        </button>
-      </div>
-
-      <div class="civ-alert-banner">
-        <div class="civ-alert-icon" aria-hidden="true">🚑</div>
+        <div class="civ-alert-kicker">CLEARPATH V2V ALERT</div>
         <div class="civ-alert-title">AMBULANCE APPROACHING</div>
-      </div>
 
-      <div class="civ-distance-block" aria-live="polite">
-        <div id="civDistanceNum" class="civ-distance-num">— m</div>
-        <div class="civ-distance-label">away and approaching</div>
-      </div>
-
-      <div class="civ-alert-details">
-        <div class="civ-detail-row">
-          <span class="civ-detail-label">Direction</span>
-          <span id="civAlertDirection" class="civ-detail-val">—</span>
-        </div>
-        <div class="civ-detail-row">
-          <span class="civ-detail-label">Road</span>
-          <span id="civAlertRoad" class="civ-detail-val">—</span>
-        </div>
-        <div class="civ-detail-row">
-          <span class="civ-detail-label">Status</span>
-          <span id="civAlertStatus" class="civ-detail-val">Approaching</span>
+        <div class="civ-distance-block" aria-live="polite">
+          <div id="civDistanceNum" class="civ-distance-num tabular-nums">— m</div>
+          <div class="civ-distance-label">away and approaching</div>
         </div>
       </div>
 
-      <div class="civ-safety-notice">
-        <strong>Please give way safely.</strong> Do not make sudden or unsafe movements.
-        Move to the side of the road when it is safe to do so.
+      <!-- Main Alert Details Body -->
+      <div class="civ-alert-body">
+        <div class="civ-alert-details">
+          <div class="civ-detail-row">
+            <span class="civ-detail-label">Direction</span>
+            <span id="civAlertDirection" class="civ-detail-val">—</span>
+          </div>
+          <div class="civ-detail-row">
+            <span class="civ-detail-label">Road</span>
+            <span id="civAlertRoad" class="civ-detail-val">—</span>
+          </div>
+          <div class="civ-detail-row">
+            <span class="civ-detail-label">Status</span>
+            <span id="civAlertStatus" class="civ-status-pill-red">● Approaching</span>
+          </div>
+        </div>
+
+        <!-- Prominent Move Left and Give Way prompt when ambulance is close -->
+        <div id="civGiveWayPrompt" class="civ-give-way-banner" style="display:none;" role="alert">
+          ⚠️ <strong>MOVE LEFT AND GIVE WAY SAFELY</strong> — Do not make sudden or unsafe movements.
+        </div>
+
+        <div class="civ-safety-notice">
+          <strong>Please give way safely.</strong> Stay calm and pull to the side when clear.
+        </div>
+
+        <!-- Mini-Map Card Frame -->
+        <div class="civ-map-card">
+          <div class="civ-map-card-header">
+            <span class="civ-map-card-title">Live V2V Proximity</span>
+            <span class="civ-map-card-chip">LIVE TRACKING</span>
+          </div>
+          <div id="civAlertMap" class="civ-alert-map" role="application" aria-label="Alert map showing ambulance location"></div>
+        </div>
+
+        <button type="button" id="civDismissAlertBtn" class="btn-primary-lg civ-dismiss-btn">✓ OK — I'VE GIVEN WAY (STOP ALARM)</button>
       </div>
-
-      <!-- Prominent Move Left and Give Way prompt when ambulance is close -->
-      <div id="civGiveWayPrompt" class="civ-give-way-banner" style="display:none;" role="alert">
-        ⚠️ MOVE LEFT AND GIVE WAY SAFELY
-      </div>
-
-      <div id="civAlertMap" class="civ-alert-map" role="application" aria-label="Alert map showing ambulance location"></div>
-
-      <button type="button" id="civDismissAlertBtn" class="btn-ack civ-dismiss-btn">✓ OK — I'VE GIVEN WAY (STOP ALARM)</button>
     </div>
 
   </div>
@@ -714,10 +785,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
-  <script src="/js/audio-siren.js?v=20261211a"></script>
-  <script src="/js/clearpath-app.js?v=20261211a"></script>
-  <script src="/js/login-canvas.js?v=20261211a"></script>
-  <script src="/js/ui-extras.js?v=20261211a"></script>
-  <script src="/js/civilian-app.js?v=20261211a"></script>
+  <script src="/js/audio-siren.js?v=20261211b"></script>
+  <script src="/js/clearpath-app.js?v=20261211b"></script>
+  <script src="/js/login-canvas.js?v=20261211b"></script>
+  <script src="/js/ui-extras.js?v=20261211b"></script>
+  <script src="/js/civilian-app.js?v=20261211b"></script>
 </body>
 </html>
