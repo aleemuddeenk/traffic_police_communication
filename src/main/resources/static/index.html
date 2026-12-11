@@ -18,11 +18,11 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
   <!-- App stylesheet -->
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261129c">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261211a">
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v8') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v9') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -324,6 +324,11 @@
 
     <!-- Bottom drawer -->
     <div class="map-action-drawer">
+
+      <!-- Emergency Stop Siren button on duty screen (shown when receiving an alert) -->
+      <button type="button" id="dutyStopSirenBtn" class="btn-stop-siren-drawer" style="display:none;" aria-label="Turn off siren alarm">
+        🛑 STOP SIREN ALARM (OFF)
+      </button>
 
       <!-- Sender active status (shown after dispatch) -->
       <div id="senderActiveStatus" class="sender-status-widget" style="display:none;" role="status">
@@ -709,10 +714,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
-  <script src="/js/audio-siren.js?v=20261129c"></script>
-  <script src="/js/clearpath-app.js?v=20261129c"></script>
-  <script src="/js/login-canvas.js?v=20261129c"></script>
-  <script src="/js/ui-extras.js?v=20261129c"></script>
-  <script src="/js/civilian-app.js?v=20261129c"></script>
+  <script src="/js/audio-siren.js?v=20261211a"></script>
+  <script src="/js/clearpath-app.js?v=20261211a"></script>
+  <script src="/js/login-canvas.js?v=20261211a"></script>
+  <script src="/js/ui-extras.js?v=20261211a"></script>
+  <script src="/js/civilian-app.js?v=20261211a"></script>
 </body>
 </html>

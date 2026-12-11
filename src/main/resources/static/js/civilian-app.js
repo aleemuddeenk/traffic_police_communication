@@ -46,10 +46,16 @@ function showCivilianLogin() {
 function hideAllScreens() {
   const ids = [
     'roleChooserScreen','loginScreen','homeScreen',
-    'dutyScreen','sirenAlertOverlay',
-    'civilianLoginScreen','civilianDashScreen'
+    'dutyScreen','civilianLoginScreen','civilianDashScreen'
   ];
   ids.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+
+  const sirenOverlay = document.getElementById('sirenAlertOverlay');
+  if (sirenOverlay) {
+    sirenOverlay.className = 'siren-alert-container';
+    sirenOverlay.style.display = '';
+  }
+  if (window.stopAmbulanceAlarm) window.stopAmbulanceAlarm();
 }
 
 function show(id) {

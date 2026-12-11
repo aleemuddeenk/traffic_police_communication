@@ -8,6 +8,7 @@ class SirenSynthesizer {
     this.audioCtx = null;
     this.oscillator = null;
     this.gainNode = null;
+    this.activeOscillators = [];
     this.isPlaying = false;
     this.timerId = null;
     this.vibrateInterval = null;
@@ -22,7 +23,9 @@ class SirenSynthesizer {
       }
     }
     if (this.audioCtx && this.audioCtx.state === 'suspended') {
-      this.audioCtx.resume();
+      try {
+        this.audioCtx.resume();
+      } catch (e) {}
     }
   }
 
@@ -47,8 +50,10 @@ class SirenSynthesizer {
         this.gainNode.gain.setValueAtTime(0.8, this.audioCtx.currentTime);
         this.gainNode.connect(this.audioCtx.destination);
 
-        this.oscillator = this.audioCtx.createOscillator();
-        this.oscillator.type = 'sawtooth';
+        const osc = this.audioCtx.createOscillator();
+        osc.type = 'sawtooth';
+        this.oscillator = osc;
+        this.activeOscillators.push(osc);
 
         // Start alternating Hi-Lo Ambulance Siren (960 Hz <-> 770 Hz)
         let hiTone = true;
@@ -62,9 +67,9 @@ class SirenSynthesizer {
           this.timerId = setTimeout(switchTone, 500); // 0.5s cadence
         };
 
-        this.oscillator.frequency.setValueAtTime(960, this.audioCtx.currentTime);
-        this.oscillator.connect(this.gainNode);
-        this.oscillator.start();
+        osc.frequency.setValueAtTime(960, this.audioCtx.currentTime);
+        osc.connect(this.gainNode);
+        osc.start();
         switchTone();
       }
 
@@ -117,6 +122,23 @@ class SirenSynthesizer {
       } catch (e) {}
     }
 
+    if (this.gainNode && this.audioCtx) {
+      try {
+        this.gainNode.gain.cancelScheduledValues(this.audioCtx.currentTime);
+        this.gainNode.gain.setValueAtTime(0, this.audioCtx.currentTime);
+        this.gainNode.disconnect();
+      } catch (e) {}
+      this.gainNode = null;
+    }
+
+    while (this.activeOscillators.length > 0) {
+      const osc = this.activeOscillators.pop();
+      try {
+        osc.stop();
+        osc.disconnect();
+      } catch (e) {}
+    }
+
     if (this.oscillator) {
       try {
         this.oscillator.stop();
@@ -125,11 +147,10 @@ class SirenSynthesizer {
       this.oscillator = null;
     }
 
-    if (this.gainNode) {
+    if (this.audioCtx && this.audioCtx.state === 'running') {
       try {
-        this.gainNode.disconnect();
+        this.audioCtx.suspend();
       } catch (e) {}
-      this.gainNode = null;
     }
   }
 }

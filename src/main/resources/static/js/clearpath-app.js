@@ -16,7 +16,9 @@ const AppState = {
   officerMarker: null,
   ambulanceMarker: null,
   stompClient: null,
+  wsReconnectTimer: null,
   pingInterval: null,
+  watchId: null,
   activeSenderAlertId: null,
   currentIncomingAlert: null,
   pickerMap: null,
@@ -32,12 +34,12 @@ const PRESETS = {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-  // If civilian is logged in, civilian-app.js handles everything — skip police boot
-  const role = localStorage.getItem('clearpath_role');
-  if (role === 'CIVILIAN') return;
-
   initUIEvents();
   registerServiceWorker();
+
+  // If civilian is logged in, civilian-app.js handles the screen boot
+  const role = localStorage.getItem('clearpath_role');
+  if (role === 'CIVILIAN') return;
 
   if (AppState.token) {
     fetchProfile();
@@ -56,6 +58,9 @@ function registerServiceWorker() {
 }
 
 function initUIEvents() {
+  if (window._cpUiInitialized) return;
+  window._cpUiInitialized = true;
+
   document.getElementById('loginBtn').addEventListener('click', handleLogin);
   document.getElementById('startDutyBtn').addEventListener('click', handleStartDuty);
   document.getElementById('endDutyBtn').addEventListener('click', handleEndDuty);
@@ -67,6 +72,9 @@ function initUIEvents() {
 
   const quickStopBtn = document.getElementById('quickStopSirenBtn');
   if (quickStopBtn) quickStopBtn.addEventListener('click', handleQuickStopAlert);
+
+  const dutyStopSirenBtn = document.getElementById('dutyStopSirenBtn');
+  if (dutyStopSirenBtn) dutyStopSirenBtn.addEventListener('click', handleQuickStopAlert);
 
   const chooseLocBtn = document.getElementById('chooseLocationOnMapBtn');
   if (chooseLocBtn) chooseLocBtn.addEventListener('click', openManualLocationModal);
@@ -685,8 +693,40 @@ async function handleStartDuty() {
   startCenterPinMode();
 }
 
+function disconnectWebSocketSafely() {
+  if (AppState.wsReconnectTimer) {
+    clearTimeout(AppState.wsReconnectTimer);
+    AppState.wsReconnectTimer = null;
+  }
+  if (AppState.stompClient) {
+    try {
+      AppState.stompClient.disconnect();
+    } catch (e) {}
+    AppState.stompClient = null;
+  }
+}
+
+function stopLocationWatchSafely() {
+  if (AppState.pingInterval) {
+    clearInterval(AppState.pingInterval);
+    AppState.pingInterval = null;
+  }
+  if (AppState.watchId != null && navigator.geolocation) {
+    try {
+      navigator.geolocation.clearWatch(AppState.watchId);
+    } catch (e) {}
+    AppState.watchId = null;
+  }
+}
+
 async function handleEndDuty() {
   if (!confirm('End current traffic duty shift and stop live location sharing?')) return;
+
+  stopAlarmImmediately();
+  AppState.isOnDuty = false;
+  AppState.currentIncomingAlert = null;
+  stopLocationWatchSafely();
+  disconnectWebSocketSafely();
 
   try {
     await fetch('/api/duty/end', {
@@ -695,9 +735,6 @@ async function handleEndDuty() {
     });
   } catch (e) {}
 
-  AppState.isOnDuty = false;
-  if (AppState.pingInterval) { clearInterval(AppState.pingInterval); AppState.pingInterval = null; }
-  if (AppState.stompClient)  { AppState.stompClient.disconnect(); }
   updateHeaderStatus();
   showScreen('homeScreen');
 }
@@ -712,8 +749,8 @@ function handleLogout() {
   AppState.officer  = null;
   AppState.isOnDuty = false;
   AppState.currentIncomingAlert = null;
-  if (AppState.pingInterval) { clearInterval(AppState.pingInterval); AppState.pingInterval = null; }
-  if (AppState.stompClient)  { AppState.stompClient.disconnect(); }
+  stopLocationWatchSafely();
+  disconnectWebSocketSafely();
   updateHeaderStatus();
   if (window.showRoleChooser) showRoleChooser();
   else showScreen('loginScreen');
@@ -779,7 +816,10 @@ function startLocationTracking() {
   }
 
   if (!AppState.simulated && 'geolocation' in navigator) {
-    navigator.geolocation.watchPosition(pos => {
+    if (AppState.watchId != null) {
+      try { navigator.geolocation.clearWatch(AppState.watchId); } catch (e) {}
+    }
+    AppState.watchId = navigator.geolocation.watchPosition(pos => {
       if (!AppState.simulated && !AppState.isManualLocation) {
         AppState.coords.lat     = pos.coords.latitude;
         AppState.coords.lon     = pos.coords.longitude;
@@ -826,7 +866,13 @@ async function transmitLocation() {
 
 /* ── WebSocket ─────────────────────────────────────────────── */
 function connectWebSocket() {
+  if (!AppState.token || !AppState.isOnDuty) return;
   if (AppState.stompClient && AppState.stompClient.connected) return;
+
+  if (AppState.wsReconnectTimer) {
+    clearTimeout(AppState.wsReconnectTimer);
+    AppState.wsReconnectTimer = null;
+  }
 
   const socket = new SockJS('/ws');
   AppState.stompClient = Stomp.over(socket);
@@ -839,8 +885,25 @@ function connectWebSocket() {
     console.log('Connected to ClearPath STOMP Dispatch');
 
     AppState.stompClient.subscribe('/user/queue/alerts', message => {
-      const alertData = JSON.parse(message.body);
-      handleIncomingEmergencyAlert(alertData);
+      try {
+        const alertData = JSON.parse(message.body);
+        handleIncomingEmergencyAlert(alertData);
+      } catch (e) {
+        console.error('Failed to process incoming alert:', e);
+      }
+    });
+
+    AppState.stompClient.subscribe('/topic/alerts/global', message => {
+      try {
+        const data = JSON.parse(message.body);
+        if (data.type === 'ALERT_CLEARED' || data.status === 'PASSED' || data.status === 'EXPIRED') {
+          if (!AppState.currentIncomingAlert || !data.alertId || AppState.currentIncomingAlert.alertId === data.alertId) {
+            AppState.currentIncomingAlert = null;
+            stopAlarmImmediately();
+            showToast(data.message || 'Ambulance has passed. Alert cleared.');
+          }
+        }
+      } catch (e) {}
     });
 
     if (AppState.activeSenderAlertId) {
@@ -848,7 +911,9 @@ function connectWebSocket() {
     }
   }, error => {
     console.warn('STOMP reconnecting in 5s...', error);
-    setTimeout(connectWebSocket, 5000);
+    if (AppState.token && AppState.isOnDuty) {
+      AppState.wsReconnectTimer = setTimeout(connectWebSocket, 5000);
+    }
   });
 }
 
@@ -987,7 +1052,14 @@ function stopAlarmImmediately() {
     } catch (e) {}
   }
   const overlay = document.getElementById('sirenAlertOverlay');
-  if (overlay) overlay.className = 'siren-alert-container';
+  if (overlay) {
+    overlay.className = 'siren-alert-container';
+    overlay.style.display = '';
+  }
+  const dutyStopBtn = document.getElementById('dutyStopSirenBtn');
+  if (dutyStopBtn) {
+    dutyStopBtn.style.display = 'none';
+  }
 }
 
 function handleQuickStopAlert() {
@@ -998,52 +1070,70 @@ function handleQuickStopAlert() {
 function handleIncomingEmergencyAlert(alert) {
   AppState.currentIncomingAlert = alert;
 
+  // Show the full-screen receiver overlay immediately (override any inline display:none)
+  const overlay = document.getElementById('sirenAlertOverlay');
+  if (overlay) {
+    overlay.style.display = 'flex';
+    overlay.className = 'siren-alert-container active';
+    overlay.scrollTop = 0;
+  }
+
+  // Also show the backup Off / Stop Siren button on the duty screen
+  const dutyStopBtn = document.getElementById('dutyStopSirenBtn');
+  if (dutyStopBtn) {
+    dutyStopBtn.style.display = 'flex';
+  }
+
+  try {
+    const senderEl  = document.getElementById('alertSenderName');
+    const badgeEl   = document.getElementById('alertSenderBadge');
+    const roadEl    = document.getElementById('alertRoadName');
+    const distEl    = document.getElementById('alertDistanceVal');
+    const headingEl = document.getElementById('alertHeadingVal');
+
+    const senderRank = (alert.sender && alert.sender.rank) ? alert.sender.rank : 'Traffic Officer';
+    const senderName = (alert.sender && alert.sender.name) ? alert.sender.name : (alert.reportingOfficerName || 'Dispatch');
+    const badgeNum   = (alert.sender && alert.sender.badgeNumber) ? alert.sender.badgeNumber : (alert.reportingOfficerId || 'POLICE');
+    const station    = (alert.sender && alert.sender.station) ? alert.sender.station : 'Traffic Division';
+    const distKm     = typeof alert.distanceKm === 'number' ? alert.distanceKm : 0;
+    const headingDeg = typeof alert.headingDeg === 'number' ? alert.headingDeg : 0;
+
+    if (senderEl)  senderEl.textContent  = `${senderRank} ${senderName}`;
+    if (badgeEl)   badgeEl.textContent   = `${badgeNum} — ${station}`;
+    if (roadEl)    roadEl.textContent    = alert.roadName || 'Main Road Corridor';
+    if (distEl)    distEl.textContent    = `${distKm.toFixed(2)} km`;
+    if (headingEl) headingEl.textContent = `Facing ${alert.compassDirection || 'N'} (${headingDeg.toFixed(0)}°)`;
+
+    const roadList = document.getElementById('alertConnectingRoadsList');
+    if (roadList) {
+      roadList.innerHTML = '';
+      if (alert.connectingRoads && alert.connectingRoads.length > 0) {
+        alert.connectingRoads.forEach(r => {
+          const span = document.createElement('span');
+          span.className = 'connecting-road-badge';
+          span.textContent = r;
+          roadList.appendChild(span);
+        });
+      } else {
+        roadList.innerHTML = '<span class="connecting-road-badge">Forward junctions</span>';
+      }
+    }
+
+    // Animate the distance number counting down
+    animateDistanceCountIn(distKm);
+  } catch (domErr) {
+    console.error('Error populating incoming alert UI:', domErr);
+  }
+
+  // Start siren & vibration
   if (window.ambulanceSiren) {
     window.ambulanceSiren.start();
   }
-
-  const senderEl  = document.getElementById('alertSenderName');
-  const badgeEl   = document.getElementById('alertSenderBadge');
-  const roadEl    = document.getElementById('alertRoadName');
-  const distEl    = document.getElementById('alertDistanceVal');
-  const headingEl = document.getElementById('alertHeadingVal');
-
-  if (senderEl)  senderEl.textContent  = `${alert.sender.rank} ${alert.sender.name}`;
-  if (badgeEl)   badgeEl.textContent   = `${alert.sender.badgeNumber} — ${alert.sender.station}`;
-  if (roadEl)    roadEl.textContent    = alert.roadName || 'Main Road Corridor';
-  if (distEl)    distEl.textContent    = `${alert.distanceKm.toFixed(2)} km`;
-  if (headingEl) headingEl.textContent = `Facing ${alert.compassDirection} (${alert.headingDeg.toFixed(0)}°)`;
-
-  const roadList = document.getElementById('alertConnectingRoadsList');
-  if (roadList) {
-    roadList.innerHTML = '';
-    if (alert.connectingRoads && alert.connectingRoads.length > 0) {
-      alert.connectingRoads.forEach(r => {
-        const span = document.createElement('span');
-        span.className = 'connecting-road-badge';
-        span.textContent = r;
-        roadList.appendChild(span);
-      });
-    } else {
-      roadList.innerHTML = '<span class="connecting-road-badge">Forward junctions</span>';
-    }
-  }
-
-  // Vibrate if supported
   if ('vibrate' in navigator) {
     try {
       navigator.vibrate([300, 100, 300, 100, 500]);
     } catch (e) {}
   }
-
-  const overlay = document.getElementById('sirenAlertOverlay');
-  if (overlay) {
-    overlay.className = 'siren-alert-container active';
-    overlay.scrollTop = 0; // Scroll to top so user sees everything and buttons
-  }
-
-  // Animate the distance number counting down
-  animateDistanceCountIn(alert.distanceKm);
 }
 
 function animateDistanceCountIn(targetKm) {

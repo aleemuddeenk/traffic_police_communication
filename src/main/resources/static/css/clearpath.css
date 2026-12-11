@@ -1877,3 +1877,25 @@ button { font-family: var(--font-body); }
   0%, 100% { transform: scale(1); box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25); }
   50% { transform: scale(1.02); box-shadow: 0 6px 18px rgba(245, 158, 11, 0.4); }
 }
+
+.btn-stop-siren-drawer {
+  width: 100%;
+  background: #9A1313;
+  color: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 800;
+  padding: 14px 18px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 4px 14px rgba(154, 19, 19, 0.45);
+  font-family: var(--font-body);
+}
+.btn-stop-siren-drawer:hover {
+  background: #7A0D0D;
+}
