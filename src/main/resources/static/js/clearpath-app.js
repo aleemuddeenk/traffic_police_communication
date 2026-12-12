@@ -11,6 +11,7 @@ const AppState = {
   coords: { lat: 13.0489, lon: 80.1084, heading: 0, speed: 0 },
   simulated: false,
   isManualLocation: false,
+  locationLockedUntilLogout: localStorage.getItem('clearpath_loc_locked') === 'true',
   selectedCompass: 'N',
   map: null,
   officerMarker: null,
@@ -79,14 +80,8 @@ function initUIEvents() {
   const chooseLocBtn = document.getElementById('chooseLocationOnMapBtn');
   if (chooseLocBtn) chooseLocBtn.addEventListener('click', openManualLocationModal);
 
-  const dutyChooseLocBtn = document.getElementById('dutyChooseLocationBtn');
-  if (dutyChooseLocBtn) dutyChooseLocBtn.addEventListener('click', startCenterPinMode);
-
   const useGpsBtn = document.getElementById('useDeviceGpsBtn');
   if (useGpsBtn) useGpsBtn.addEventListener('click', resetToDeviceGps);
-
-  const dutyResetGpsBtn = document.getElementById('dutyResetGpsBtn');
-  if (dutyResetGpsBtn) dutyResetGpsBtn.addEventListener('click', resetToDeviceGps);
 
   const confirmManualLocBtn = document.getElementById('confirmManualLocationBtn');
   if (confirmManualLocBtn) confirmManualLocBtn.addEventListener('click', confirmManualLocation);
@@ -241,11 +236,15 @@ async function handleLogin() {
     }
 
     AppState.token = data.token;
+    AppState.isManualLocation = false;
+    AppState.simulated = false;
+    AppState.locationLockedUntilLogout = false;
     localStorage.setItem('clearpath_jwt', data.token);
     localStorage.setItem('clearpath_token', data.token);
     localStorage.setItem('clearpath_role', 'POLICE');
+    localStorage.removeItem('clearpath_loc_locked');
     errBox.hidden = true;
-    setOfficerProfile(data.profile);
+    await setOfficerProfile(data.profile);
   } catch (err) {
     showLoginError('Unable to connect to verification server. Check your connection.');
   } finally {
@@ -280,7 +279,7 @@ async function fetchProfile() {
   }
 }
 
-function setOfficerProfile(profile) {
+async function setOfficerProfile(profile) {
   AppState.officer = profile;
   AppState.isOnDuty = profile.onDuty;
 
@@ -296,7 +295,26 @@ function setOfficerProfile(profile) {
     document.getElementById('profilePhoto').src = '/images/badge-avatar.svg';
   }
 
+  if (AppState.isOnDuty) {
+    AppState.locationLockedUntilLogout = true;
+    localStorage.setItem('clearpath_loc_locked', 'true');
+    try {
+      const locRes = await fetch('/api/location/current', {
+        headers: { 'Authorization': `Bearer ${AppState.token}` }
+      });
+      if (locRes.ok) {
+        const locData = await locRes.json();
+        if (typeof locData.latitude === 'number' && typeof locData.longitude === 'number') {
+          AppState.coords.lat = locData.latitude;
+          AppState.coords.lon = locData.longitude;
+          AppState.isManualLocation = true;
+        }
+      }
+    } catch (e) {}
+  }
+
   updateHeaderStatus();
+  updateLocationModeBadges();
 
   if (AppState.isOnDuty) {
     showScreen('dutyScreen');
@@ -341,33 +359,42 @@ function updateLocationModeBadges() {
   const dutyBadge = document.getElementById('dutyLocModeBadge');
   const homeDisplay = document.getElementById('homeLocationDisplay');
   const homeGpsBtn = document.getElementById('useDeviceGpsBtn');
-  const dutyGpsBtn = document.getElementById('dutyResetGpsBtn');
+  const chooseLocBtn = document.getElementById('chooseLocationOnMapBtn');
+  const landmarksPanel = document.getElementById('homeQuickLandmarksPanel');
+  const lockedNotice = document.getElementById('homeLocationLockedNotice');
 
+  const isLocked = AppState.locationLockedUntilLogout || AppState.isOnDuty;
   const isManual = AppState.isManualLocation || AppState.simulated;
-  const modeText = isManual ? 'Manual Map' : 'Live GPS';
-  const badgeClass = isManual ? 'loc-mode-badge loc-mode-manual' : 'loc-mode-badge loc-mode-gps';
+  const modeText = isLocked ? 'Locked' : (isManual ? 'Manual Map' : 'Live GPS');
+  const badgeClass = (isManual || isLocked) ? 'loc-mode-badge loc-mode-manual' : 'loc-mode-badge loc-mode-gps';
 
   if (homeBadge) {
     homeBadge.textContent = modeText;
     homeBadge.className = badgeClass;
   }
   if (dutyBadge) {
-    dutyBadge.textContent = modeText;
+    dutyBadge.textContent = isManual ? 'Manual Map' : 'Live GPS';
     dutyBadge.className = badgeClass;
   }
   if (homeDisplay) {
     homeDisplay.textContent = `${AppState.coords.lat.toFixed(4)}° N, ${AppState.coords.lon.toFixed(4)}° E ${isManual ? '(Manual Map)' : '(GPS)'}`;
   }
-  if (homeGpsBtn) homeGpsBtn.style.display = isManual ? 'inline-block' : 'none';
-  if (dutyGpsBtn) dutyGpsBtn.style.display = isManual ? 'inline-block' : 'none';
+  if (chooseLocBtn) chooseLocBtn.style.display = isLocked ? 'none' : '';
+  if (landmarksPanel) landmarksPanel.style.display = isLocked ? 'none' : '';
+  if (lockedNotice) lockedNotice.style.display = isLocked ? 'block' : 'none';
+  if (homeGpsBtn) homeGpsBtn.style.display = (!isLocked && isManual) ? 'inline-block' : 'none';
 
   const roadEl = document.getElementById('currentRoadName');
   if (roadEl && isManual) {
-    roadEl.textContent = 'Patrol post (Manual Map)';
+    roadEl.textContent = 'Patrol post (Locked)';
   }
 }
 
 function openManualLocationModal() {
+  if (AppState.locationLockedUntilLogout || AppState.isOnDuty) {
+    showToast('🔒 Location is locked for this session. Sign out to change it.');
+    return;
+  }
   const modal = document.getElementById('manualLocationModal');
   if (!modal) return;
   modal.style.display = 'flex';
@@ -477,6 +504,10 @@ function confirmManualLocation() {
 }
 
 function setManualPoliceLocation(lat, lon, announce = true) {
+  if (AppState.locationLockedUntilLogout || AppState.isOnDuty) {
+    showToast('🔒 Location is locked for this session. Sign out to change it.');
+    return;
+  }
   AppState.coords.lat = parseFloat(lat);
   AppState.coords.lon = parseFloat(lon);
   AppState.simulated = true;
@@ -500,6 +531,10 @@ function setManualPoliceLocation(lat, lon, announce = true) {
 }
 
 function resetToDeviceGps() {
+  if (AppState.locationLockedUntilLogout || AppState.isOnDuty) {
+    showToast('🔒 Location is locked for this session. Sign out to change it.');
+    return;
+  }
   AppState.simulated = false;
   AppState.isManualLocation = false;
   updateLocationModeBadges();
@@ -544,6 +579,10 @@ window.handleConfirmPoliceLocation = handleConfirmPoliceLocation;
 
 /* ── Delivery-App Center Pin Mode & Duty Management ─────────── */
 function startCenterPinMode() {
+  if (AppState.locationLockedUntilLogout || AppState.isOnDuty) {
+    showToast('🔒 Location is locked for this session. Sign out to change it.');
+    return;
+  }
   const pinOverlay = document.getElementById('centerPinOverlay');
   const confirmBar = document.getElementById('confirmLocationBar');
   const drawer = document.querySelector('.map-action-drawer');
@@ -587,7 +626,9 @@ async function handleConfirmPoliceLocation() {
     confirmBtn.textContent = 'Confirming...';
   }
 
-  const center = AppState.map.getCenter();
+  const center = AppState.locationLockedUntilLogout
+    ? { lat: AppState.coords.lat, lng: AppState.coords.lon }
+    : AppState.map.getCenter();
   const payload = {
     latitude: center.lat,
     longitude: center.lng,
@@ -616,6 +657,8 @@ async function handleConfirmPoliceLocation() {
     AppState.coords.lon = center.lng;
     AppState.isManualLocation = true;
     AppState.isOnDuty = true;
+    AppState.locationLockedUntilLogout = true;
+    localStorage.setItem('clearpath_loc_locked', 'true');
     updateHeaderStatus();
 
     // Hide center pin overlay & confirm bar
@@ -661,35 +704,48 @@ async function handleStartDuty() {
   const notice = document.getElementById('permissionDeniedNotice');
   if (notice) notice.hidden = true;
 
-  if (!navigator.geolocation) {
-    if (notice) {
-      notice.textContent = 'Please allow location access to continue';
-      notice.hidden = false;
+  // If location was already locked during this login session, resume duty at the locked coordinates without moving pin
+  if (AppState.locationLockedUntilLogout) {
+    showScreen('dutyScreen');
+    initMap();
+    if (AppState.map) {
+      AppState.map.setView([AppState.coords.lat, AppState.coords.lon], 16);
     }
+    await handleConfirmPoliceLocation();
     return;
   }
 
-  let pos;
-  try {
-    pos = await new Promise((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(resolve, reject, {
-        enableHighAccuracy: true,
-        timeout: 10000
-      });
-    });
-  } catch (locErr) {
-    console.warn('Geolocation permission denied or failed:', locErr);
-    if (notice) {
-      notice.textContent = 'Please allow location access to continue';
-      notice.hidden = false;
+  if (!AppState.isManualLocation && !AppState.simulated) {
+    if (!navigator.geolocation) {
+      if (notice) {
+        notice.textContent = 'Please allow location access to continue';
+        notice.hidden = false;
+      }
+      return;
     }
-    return; // Stop and do not proceed when permission is denied!
-  }
 
-  AppState.coords.lat     = pos.coords.latitude;
-  AppState.coords.lon     = pos.coords.longitude;
-  AppState.coords.heading = pos.coords.heading || 0;
-  AppState.coords.speed   = pos.coords.speed   || 0;
+    let pos;
+    try {
+      pos = await new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000
+        });
+      });
+    } catch (locErr) {
+      console.warn('Geolocation permission denied or failed:', locErr);
+      if (notice) {
+        notice.textContent = 'Please allow location access to continue';
+        notice.hidden = false;
+      }
+      return; // Stop and do not proceed when permission is denied!
+    }
+
+    AppState.coords.lat     = pos.coords.latitude;
+    AppState.coords.lon     = pos.coords.longitude;
+    AppState.coords.heading = pos.coords.heading || 0;
+    AppState.coords.speed   = pos.coords.speed   || 0;
+  }
 
   showScreen('dutyScreen');
   initMap();
@@ -740,22 +796,42 @@ async function handleEndDuty() {
   } catch (e) {}
 
   updateHeaderStatus();
+  updateLocationModeBadges();
   showScreen('homeScreen');
 }
 
 function handleLogout() {
   stopAlarmImmediately();
 
+  const oldToken = AppState.token;
+  if (oldToken && AppState.isOnDuty) {
+    fetch('/api/duty/end', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${oldToken}` }
+    }).catch(() => {});
+  }
+
   localStorage.removeItem('clearpath_jwt');
   localStorage.removeItem('clearpath_token');
   localStorage.removeItem('clearpath_role');
+  localStorage.removeItem('clearpath_loc_locked');
   AppState.token    = null;
   AppState.officer  = null;
   AppState.isOnDuty = false;
+  AppState.isManualLocation = false;
+  AppState.simulated = false;
+  AppState.locationLockedUntilLogout = false;
   AppState.currentIncomingAlert = null;
+  if (AppState.map) {
+    try { AppState.map.remove(); } catch (e) {}
+    AppState.map = null;
+    AppState.officerMarker = null;
+    AppState.ambulanceMarker = null;
+  }
   stopLocationWatchSafely();
   disconnectWebSocketSafely();
   updateHeaderStatus();
+  updateLocationModeBadges();
   if (window.showRoleChooser) showRoleChooser();
   else showScreen('loginScreen');
 }
@@ -792,7 +868,7 @@ function initMap() {
     icon: officerIcon,
     draggable: false
   }).addTo(AppState.map)
-    .bindPopup(`<b>${officerName}</b><br><small style="color:#1354C4;font-weight:600;">📍 Tap "Pick on Map" button to change patrol post</small>`);
+    .bindPopup(`<b>${officerName}</b><br><small style="color:#1354C4;font-weight:600;">🔒 Patrol post locked (Sign out to change location)</small>`);
 
   updateCoordsDisplay();
   updateLocationModeBadges();
@@ -851,7 +927,7 @@ async function transmitLocation() {
     if (res.ok) {
       const el = document.getElementById('currentRoadName');
       if (el) {
-        el.textContent = (AppState.isManualLocation || AppState.simulated) ? 'Patrol post (Manual Map)' : 'Patrol post (GPS active)';
+        el.textContent = (AppState.isManualLocation || AppState.simulated) ? 'Patrol post (Locked)' : 'Patrol post (GPS active)';
       }
     }
   } catch (e) {
