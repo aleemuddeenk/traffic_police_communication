@@ -77,20 +77,5 @@
     });
   }
 
-  /* ── Start-duty button label animation ──────────────────── */
-  const startBtn = document.getElementById('startDutyBtn');
-  if (startBtn) {
-    startBtn.addEventListener('click', () => {
-      const original = startBtn.textContent;
-      startBtn.textContent = 'Starting...';
-      startBtn.disabled = true;
-      setTimeout(() => {
-        // Re-enable only if still on home screen
-        if (document.getElementById('homeScreen').style.display !== 'none') {
-          startBtn.textContent = original;
-          startBtn.disabled = false;
-        }
-      }, 4000);
-    });
-  }
+  /* Start duty button state is managed directly in clearpath-app.js (handleStartDuty) */
 })();

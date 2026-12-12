@@ -636,6 +636,9 @@ async function handleConfirmPoliceLocation() {
     speed: AppState.coords.speed || 0
   };
 
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const abortTimer = controller ? setTimeout(() => controller.abort(), 12000) : null;
+
   try {
     const res = await fetch('/api/location/confirm', {
       method: 'POST',
@@ -643,13 +646,15 @@ async function handleConfirmPoliceLocation() {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${AppState.token}`
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: controller ? controller.signal : undefined
     });
 
     if (!res.ok) {
       await fetch('/api/duty/start', {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${AppState.token}` }
+        headers: { 'Authorization': `Bearer ${AppState.token}` },
+        signal: controller ? controller.signal : undefined
       });
     }
 
@@ -691,8 +696,9 @@ async function handleConfirmPoliceLocation() {
     showToast('✓ Patrol location confirmed! Corridor monitoring active.');
   } catch (err) {
     console.error('Confirm location error:', err);
-    showToast('Unable to reach server to confirm location.');
+    showToast('Server is waking up or unreachable. Please try Confirm Location again.');
   } finally {
+    if (abortTimer) clearTimeout(abortTimer);
     if (confirmBtn) {
       confirmBtn.disabled = false;
       confirmBtn.textContent = 'Confirm Location';
@@ -700,57 +706,115 @@ async function handleConfirmPoliceLocation() {
   }
 }
 
+function getBrowserPositionFast() {
+  const attempt = (options) => new Promise((resolve, reject) => {
+    let settled = false;
+    const hardTimer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject({ code: 3, message: 'Geolocation timeout' });
+      }
+    }, (options.timeout || 3500) + 500);
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(hardTimer);
+          resolve(pos);
+        }
+      },
+      (err) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(hardTimer);
+          reject(err);
+        }
+      },
+      options
+    );
+  });
+
+  // Try quick cached/high-accuracy first (3s), fall back to fast network/Wi-Fi location (3s)
+  return attempt({ enableHighAccuracy: true, timeout: 3000, maximumAge: 60000 })
+    .catch((err) => {
+      if (err && err.code === 1) throw err; // Permission denied — do not retry
+      return attempt({ enableHighAccuracy: false, timeout: 3000, maximumAge: 120000 });
+    });
+}
+
 async function handleStartDuty() {
+  if (AppState._startingDuty) return;
+  AppState._startingDuty = true;
+
+  const startBtn = document.getElementById('startDutyBtn');
+  if (startBtn) {
+    startBtn.textContent = 'Starting...';
+    startBtn.disabled = true;
+  }
+
   const notice = document.getElementById('permissionDeniedNotice');
   if (notice) notice.hidden = true;
 
-  // If location was already locked during this login session, resume duty at the locked coordinates without moving pin
-  if (AppState.locationLockedUntilLogout) {
-    showScreen('dutyScreen');
-    initMap();
-    if (AppState.map) {
-      AppState.map.setView([AppState.coords.lat, AppState.coords.lon], 16);
-    }
-    await handleConfirmPoliceLocation();
-    return;
-  }
-
-  if (!AppState.isManualLocation && !AppState.simulated) {
-    if (!navigator.geolocation) {
-      if (notice) {
-        notice.textContent = 'Please allow location access to continue';
-        notice.hidden = false;
+  try {
+    // If location was already locked during this login session, resume duty at the locked coordinates without moving pin
+    if (AppState.locationLockedUntilLogout) {
+      showScreen('dutyScreen');
+      initMap();
+      if (AppState.map) {
+        AppState.map.invalidateSize();
+        AppState.map.setView([AppState.coords.lat, AppState.coords.lon], 16);
       }
+      await handleConfirmPoliceLocation();
       return;
     }
 
-    let pos;
-    try {
-      pos = await new Promise((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          timeout: 10000
-        });
-      });
-    } catch (locErr) {
-      console.warn('Geolocation permission denied or failed:', locErr);
-      if (notice) {
-        notice.textContent = 'Please allow location access to continue';
-        notice.hidden = false;
+    if (!AppState.isManualLocation && !AppState.simulated) {
+      if (!navigator.geolocation) {
+        if (notice) {
+          notice.textContent = 'Please allow location access to continue';
+          notice.hidden = false;
+        }
+        return;
       }
-      return; // Stop and do not proceed when permission is denied!
+
+      try {
+        const pos = await getBrowserPositionFast();
+        AppState.coords.lat     = pos.coords.latitude;
+        AppState.coords.lon     = pos.coords.longitude;
+        AppState.coords.heading = pos.coords.heading || 0;
+        AppState.coords.speed   = pos.coords.speed   || 0;
+      } catch (locErr) {
+        console.warn('Geolocation notice:', locErr);
+        if (locErr && locErr.code === 1) {
+          if (notice) {
+            notice.textContent = 'Please allow location access to continue';
+            notice.hidden = false;
+          }
+          return; // Stop only when permission is actually denied
+        }
+        // GPS timeout / desktop without GPS hardware: continue to map center-pin using current/default coords
+        showToast('GPS signal slow — move map to your spot and tap Confirm Location');
+      }
     }
 
-    AppState.coords.lat     = pos.coords.latitude;
-    AppState.coords.lon     = pos.coords.longitude;
-    AppState.coords.heading = pos.coords.heading || 0;
-    AppState.coords.speed   = pos.coords.speed   || 0;
+    showScreen('dutyScreen');
+    initMap();
+    if (AppState.map) {
+      AppState.map.invalidateSize();
+      AppState.map.setView([AppState.coords.lat, AppState.coords.lon], 16);
+    }
+    startCenterPinMode();
+  } catch (err) {
+    console.error('Start duty error:', err);
+    showToast('Unable to open patrol map. Please refresh and try again.');
+  } finally {
+    AppState._startingDuty = false;
+    if (startBtn) {
+      startBtn.textContent = 'Start duty';
+      startBtn.disabled = false;
+    }
   }
-
-  showScreen('dutyScreen');
-  initMap();
-  AppState.map.setView([AppState.coords.lat, AppState.coords.lon], 16);
-  startCenterPinMode();
 }
 
 function disconnectWebSocketSafely() {
@@ -838,8 +902,16 @@ function handleLogout() {
 
 /* ── Map ───────────────────────────────────────────────────── */
 function initMap() {
+  if (!window.L) {
+    showToast('Map library is still loading. Check internet connection and retry.');
+    return;
+  }
   if (AppState.map) {
     AppState.map.invalidateSize();
+    if (AppState.officerMarker) {
+      AppState.officerMarker.setLatLng([AppState.coords.lat, AppState.coords.lon]);
+    }
+    AppState.map.setView([AppState.coords.lat, AppState.coords.lon], 16);
     return;
   }
 
