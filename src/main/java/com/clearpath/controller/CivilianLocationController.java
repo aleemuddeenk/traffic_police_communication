@@ -6,6 +6,7 @@ import com.clearpath.model.CivilianLocationPing;
 import com.clearpath.repository.CivilianLocationPingRepository;
 import com.clearpath.repository.CivilianRepository;
 import com.clearpath.security.CustomUserDetailsService;
+import com.clearpath.service.CivilianLookupService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -20,11 +21,14 @@ import java.util.Optional;
 public class CivilianLocationController {
 
     private final CivilianRepository civilianRepository;
+    private final CivilianLookupService civilianLookupService;
     private final CivilianLocationPingRepository pingRepository;
 
     public CivilianLocationController(CivilianRepository civilianRepository,
+                                      CivilianLookupService civilianLookupService,
                                       CivilianLocationPingRepository pingRepository) {
         this.civilianRepository = civilianRepository;
+        this.civilianLookupService = civilianLookupService;
         this.pingRepository = pingRepository;
     }
 
@@ -49,7 +53,6 @@ public class CivilianLocationController {
         }
         pingRepository.save(ping);
 
-        // Update lastSeenAt on civilian
         civilian.setLastSeenAt(Instant.now());
         civilianRepository.save(civilian);
 
@@ -79,7 +82,6 @@ public class CivilianLocationController {
         if (userDetails == null) return null;
         String username = userDetails.getUsername();
         if (!username.startsWith(CustomUserDetailsService.CIVILIAN_PREFIX)) return null;
-        String phone = username.substring(CustomUserDetailsService.CIVILIAN_PREFIX.length());
-        return civilianRepository.findByPhoneNumber(phone).orElse(null);
+        return civilianLookupService.findByIdentifier(username).orElse(null);
     }
 }

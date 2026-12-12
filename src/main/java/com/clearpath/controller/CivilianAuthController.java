@@ -4,69 +4,99 @@ import com.clearpath.dto.CivilianProfileDto;
 import com.clearpath.dto.SendOtpRequest;
 import com.clearpath.dto.VerifyOtpRequest;
 import com.clearpath.model.Civilian;
-import com.clearpath.repository.CivilianRepository;
 import com.clearpath.security.JwtTokenProvider;
+import com.clearpath.security.SupabaseAuthService;
+import com.clearpath.service.CivilianLookupService;
+import com.clearpath.service.EmailService;
 import com.clearpath.service.OtpService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/auth/civilian")
 public class CivilianAuthController {
 
     private final OtpService otpService;
-    private final CivilianRepository civilianRepository;
+    private final CivilianLookupService civilianLookupService;
     private final JwtTokenProvider jwtTokenProvider;
+    private final SupabaseAuthService supabaseAuthService;
+    private final EmailService emailService;
 
-    public CivilianAuthController(OtpService otpService,
-                                  CivilianRepository civilianRepository,
-                                  JwtTokenProvider jwtTokenProvider) {
+    public CivilianAuthController(
+            OtpService otpService,
+            CivilianLookupService civilianLookupService,
+            JwtTokenProvider jwtTokenProvider,
+            SupabaseAuthService supabaseAuthService,
+            EmailService emailService
+    ) {
         this.otpService = otpService;
-        this.civilianRepository = civilianRepository;
+        this.civilianLookupService = civilianLookupService;
         this.jwtTokenProvider = jwtTokenProvider;
+        this.supabaseAuthService = supabaseAuthService;
+        this.emailService = emailService;
     }
 
     /**
      * POST /api/auth/civilian/send-otp
-     * Sends (or mocks sending) an OTP to the given phone number.
+     * Sends a 6-digit verification OTP via Resend email (when email provided and RESEND_API_KEY configured)
+     * or falls back cleanly to demo/phone OTP mode.
      */
     @PostMapping("/send-otp")
     public ResponseEntity<?> sendOtp(@RequestBody SendOtpRequest request) {
-        if (request.phoneNumber() == null || request.phoneNumber().isBlank()) {
+        String email = request.email() != null ? request.email().trim().toLowerCase() : "";
+        String phone = civilianLookupService.normalisePhone(request.phoneNumber());
+
+        if (email.isBlank() && phone.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of(
-                    "error", "INVALID_PHONE",
-                    "message", "Phone number is required."
+                    "error", "MISSING_IDENTIFIER",
+                    "message", "Email address or mobile number is required."
             ));
         }
 
-        String demoOtp = otpService.sendOtp(request.phoneNumber());
+        String targetIdentifier = !email.isBlank() ? email : phone;
+        String otp = otpService.sendOtp(targetIdentifier);
+        boolean sentViaResend = !email.isBlank() && emailService.isConfigured();
 
-        // In production, never return the OTP in the response — send via SMS only.
-        // For demo purposes, we return it so the UI can show it.
-        return ResponseEntity.ok(Map.of(
-                "message", "OTP sent to " + request.phoneNumber(),
-                "demoOtp", demoOtp   // REMOVE IN PRODUCTION
-        ));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("target", targetIdentifier);
+        body.put("deliveryChannel", sentViaResend ? "RESEND_EMAIL" : "MOCK_DEMO");
+        body.put("message", sentViaResend
+                ? "Verification code sent via Resend to " + email + ". Check your inbox."
+                : "OTP ready for " + targetIdentifier);
+
+        // Expose demoOtp only when Resend live email delivery is not configured
+        if (!sentViaResend) {
+            body.put("demoOtp", otp);
+        }
+
+        return ResponseEntity.ok(body);
     }
 
     /**
      * POST /api/auth/civilian/verify-otp
-     * Verifies the OTP and issues a JWT with ROLE_CIVILIAN.
-     * Auto-registers the phone number on first login.
+     * Verifies OTP, provisions/syncs Civilian user in Supabase Auth (with app_metadata ROLE_CIVILIAN)
+     * when SUPABASE_SERVICE_ROLE_KEY is configured, and returns JWT + profile.
      */
     @PostMapping("/verify-otp")
     public ResponseEntity<?> verifyOtp(@RequestBody VerifyOtpRequest request) {
-        if (request.phoneNumber() == null || request.otp() == null) {
+        String email = request.email() != null ? request.email().trim().toLowerCase() : "";
+        String phone = civilianLookupService.normalisePhone(request.phoneNumber());
+        String targetIdentifier = !email.isBlank() ? email : phone;
+
+        if (targetIdentifier.isBlank() || request.otp() == null || request.otp().isBlank()) {
             return ResponseEntity.badRequest().body(Map.of(
                     "error", "MISSING_FIELDS",
-                    "message", "Phone number and OTP are required."
+                    "message", "Email/mobile number and OTP are required."
             ));
         }
 
-        boolean valid = otpService.verifyOtp(request.phoneNumber(), request.otp());
+        boolean valid = otpService.verifyOtp(targetIdentifier, request.otp());
         if (!valid) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
                     "error", "INVALID_OTP",
@@ -74,31 +104,45 @@ public class CivilianAuthController {
             ));
         }
 
-        // Auto-register civilian on first login
-        Civilian civilian = civilianRepository.findByPhoneNumber(normalise(request.phoneNumber()))
-                .orElseGet(() -> {
-                    Civilian newCivilian = new Civilian(normalise(request.phoneNumber()), "Civilian");
-                    return civilianRepository.save(newCivilian);
-                });
+        // Attempt Supabase Auth user provisioning + session token generation
+        Optional<SupabaseAuthService.SupabaseSessionResult> supaSession = !email.isBlank()
+                ? supabaseAuthService.createOrSyncCivilianSession(email, phone, "Civilian")
+                : Optional.empty();
 
-        // JWT subject = phone number, role = ROLE_CIVILIAN
-        String token = jwtTokenProvider.generateToken(civilian.getPhoneNumber(), "ROLE_CIVILIAN");
+        UUID supabaseUid = supaSession.map(SupabaseAuthService.SupabaseSessionResult::userId).orElse(null);
+
+        Civilian civilian = civilianLookupService.findOrProvisionCivilian(
+                targetIdentifier,
+                email,
+                phone,
+                supabaseUid
+        );
+
+        String authProvider = supaSession.isPresent() ? "SUPABASE_AUTH" : "CLEARPATH_JWT";
+        String token = supaSession
+                .map(SupabaseAuthService.SupabaseSessionResult::accessToken)
+                .orElseGet(() -> jwtTokenProvider.generateToken(civilian.getPrincipalKey(), "ROLE_CIVILIAN"));
 
         CivilianProfileDto profile = new CivilianProfileDto(
                 civilian.getId(),
                 civilian.getPhoneNumber(),
+                civilian.getEmail(),
+                civilian.getSupabaseUserId(),
                 civilian.getDisplayName(),
                 civilian.getRole()
         );
 
-        return ResponseEntity.ok(Map.of(
-                "token", token,
-                "role", "CIVILIAN",
-                "profile", profile
-        ));
-    }
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("token", token);
+        response.put("role", "CIVILIAN");
+        response.put("authProvider", authProvider);
+        response.put("profile", profile);
+        supaSession.ifPresent(s -> {
+            if (s.refreshToken() != null && !s.refreshToken().isBlank()) {
+                response.put("refreshToken", s.refreshToken());
+            }
+        });
 
-    private String normalise(String phone) {
-        return phone == null ? "" : phone.trim().replaceAll("[^+\\d]", "");
+        return ResponseEntity.ok(response);
     }
 }

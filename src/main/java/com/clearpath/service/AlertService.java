@@ -212,11 +212,12 @@ public class AlertService {
                 civPayload.put("ambulanceLon", request.longitude());
                 civPayload.put("status", "APPROACHING");
                 civPayload.put("connectingRoads", connectingRoads);
-                // Push to civilian's private channel: /user/CIV:{phoneNumber}/queue/alerts
-                String civDestinationUser = "CIV:" + civPing.getCivilian().getPhoneNumber();
+                // Push to civilian's private channel: /user/CIV:{principalKey}/queue/alerts
+                String civKey = civPing.getCivilian().getPrincipalKey();
+                String civDestinationUser = "CIV:" + civKey;
                 messagingTemplate.convertAndSendToUser(civDestinationUser, "/queue/alerts", civPayload);
                 log.info("Civilian {} notified for alert #{}: {} approaching from {}, {} m",
-                        civPing.getCivilian().getPhoneNumber(), savedAlert.getId(), sender.getOfficerId(), approachingFrom, distMetres);
+                        civKey, savedAlert.getId(), sender.getOfficerId(), approachingFrom, distMetres);
             }
         }
 

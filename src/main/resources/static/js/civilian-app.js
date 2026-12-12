@@ -87,11 +87,15 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 /* ──────────────────────────────────────────────────────────────
-   OTP FLOW
+   OTP FLOW (Email OTP via Resend + Phone fallback -> Supabase Auth)
 ─────────────────────────────────────────────────────────────── */
 document.getElementById('civSendOtpBtn')?.addEventListener('click', async () => {
-  const phone = document.getElementById('civPhoneInput').value.trim();
-  if (!phone) { showCivError('Please enter your mobile number.'); return; }
+  const email = (document.getElementById('civEmailInput')?.value || '').trim();
+  const phone = (document.getElementById('civPhoneInput')?.value || '').trim();
+  if (!email && !phone) {
+    showCivError('Please enter your email address (or mobile number).');
+    return;
+  }
 
   setBtn('civSendOtpBtn', 'Sending…', true);
   hideCivError();
@@ -100,39 +104,48 @@ document.getElementById('civSendOtpBtn')?.addEventListener('click', async () => 
     const res = await fetch('/api/auth/civilian/send-otp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phoneNumber: phone })
+      body: JSON.stringify({ email: email || null, phoneNumber: phone || null })
     });
     const data = await res.json();
 
     if (!res.ok) {
-      showCivError(data.message || 'Could not send OTP. Please try again.');
-      setBtn('civSendOtpBtn', 'Send OTP', false);
+      showCivError(data.message || 'Could not send verification code. Please try again.');
+      setBtn('civSendOtpBtn', 'Send Verification Code', false);
       return;
     }
 
     // Show OTP step
-    document.getElementById('civOtpPhoneDisplay').textContent = phone;
+    const targetDisplay = data.target || email || phone;
+    document.getElementById('civOtpPhoneDisplay').textContent = targetDisplay;
+    const noticeEl = document.getElementById('civOtpSentNotice');
+    if (noticeEl && data.deliveryChannel === 'RESEND_EMAIL') {
+      noticeEl.innerHTML = 'Verification code emailed via <strong>Resend</strong> to <strong>' + targetDisplay + '</strong>';
+    }
     document.getElementById('civPhoneStep').style.display = 'none';
     document.getElementById('civOtpStep').style.display = '';
 
-    // Show demo OTP (remove in production)
-    if (data.demoOtp) {
-      document.getElementById('civDemoOtpBox').style.display = '';
+    // Show demo OTP only when Resend email delivery isn't configured
+    const demoBox = document.getElementById('civDemoOtpBox');
+    if (data.demoOtp && demoBox) {
+      demoBox.style.display = '';
       document.getElementById('civDemoOtpVal').textContent = data.demoOtp;
+    } else if (demoBox) {
+      demoBox.style.display = 'none';
     }
 
-    setBtn('civSendOtpBtn', 'Send OTP', false);
+    setBtn('civSendOtpBtn', 'Send Verification Code', false);
   } catch (e) {
     showCivError('Network error. Please check your connection.');
-    setBtn('civSendOtpBtn', 'Send OTP', false);
+    setBtn('civSendOtpBtn', 'Send Verification Code', false);
   }
 });
 
 document.getElementById('civVerifyOtpBtn')?.addEventListener('click', async () => {
-  const phone = document.getElementById('civPhoneInput').value.trim();
-  const otp   = document.getElementById('civOtpInput').value.trim();
+  const email = (document.getElementById('civEmailInput')?.value || '').trim();
+  const phone = (document.getElementById('civPhoneInput')?.value || '').trim();
+  const otp   = (document.getElementById('civOtpInput')?.value || '').trim();
 
-  if (!otp || otp.length < 4) { showCivError('Please enter the OTP.'); return; }
+  if (!otp || otp.length < 4) { showCivError('Please enter the 6-digit verification code.'); return; }
 
   setBtn('civVerifyOtpBtn', 'Verifying…', true);
   hideCivError();
@@ -141,28 +154,32 @@ document.getElementById('civVerifyOtpBtn')?.addEventListener('click', async () =
     const res = await fetch('/api/auth/civilian/verify-otp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phoneNumber: phone, otp })
+      body: JSON.stringify({ email: email || null, phoneNumber: phone || null, otp })
     });
     const data = await res.json();
 
     if (!res.ok) {
-      showCivError(data.message || 'Invalid OTP. Please try again.');
-      setBtn('civVerifyOtpBtn', 'Verify and enter', false);
+      showCivError(data.message || 'Invalid verification code. Please try again.');
+      setBtn('civVerifyOtpBtn', 'Verify and enter →', false);
       return;
     }
 
     civToken   = data.token;
     civProfile = data.profile;
-    localStorage.setItem('clearpath_token',       civToken);
-    localStorage.setItem('clearpath_role',        'CIVILIAN');
-    localStorage.setItem('clearpath_civ_phone',   phone);
-    localStorage.setItem('clearpath_civ_profile', JSON.stringify(civProfile));
+    localStorage.setItem('clearpath_token',         civToken);
+    localStorage.setItem('clearpath_role',          'CIVILIAN');
+    localStorage.setItem('clearpath_auth_provider', data.authProvider || 'CLEARPATH_JWT');
+    localStorage.setItem('clearpath_civ_phone',     email || phone || (civProfile && (civProfile.email || civProfile.phoneNumber)) || 'Civilian');
+    localStorage.setItem('clearpath_civ_profile',   JSON.stringify(civProfile));
+    if (data.refreshToken) {
+      localStorage.setItem('clearpath_refresh_token', data.refreshToken);
+    }
 
-    setBtn('civVerifyOtpBtn', 'Verify and enter', false);
+    setBtn('civVerifyOtpBtn', 'Verify and enter →', false);
     launchCivilianDash();
   } catch (e) {
     showCivError('Network error. Please check your connection.');
-    setBtn('civVerifyOtpBtn', 'Verify and enter', false);
+    setBtn('civVerifyOtpBtn', 'Verify and enter →', false);
   }
 });
 
@@ -196,8 +213,9 @@ function launchCivilianDash() {
   if (centerLogout) centerLogout.onclick = civilianLogout;
   document.getElementById('civDismissAlertBtn').onclick = dismissCivAlert;
 
-  // Display user phone
-  const phone = (civProfile && (civProfile.phoneNumber || civProfile.phone)) || localStorage.getItem('clearpath_civ_phone') || 'Active Civilian';
+  // Display user email or phone
+  const phone = (civProfile && (civProfile.email || civProfile.phoneNumber || civProfile.phone))
+    || localStorage.getItem('clearpath_civ_phone') || 'Active Civilian';
   const phoneEl = document.getElementById('civUserPhoneDisplay');
   if (phoneEl) phoneEl.textContent = phone;
 }
@@ -455,6 +473,8 @@ function civilianLogout() {
   if (civStompClient) { try { civStompClient.disconnect(); } catch(e){} }
   localStorage.removeItem('clearpath_token');
   localStorage.removeItem('clearpath_role');
+  localStorage.removeItem('clearpath_auth_provider');
+  localStorage.removeItem('clearpath_refresh_token');
   localStorage.removeItem('clearpath_civ_profile');
   localStorage.removeItem('clearpath_civ_phone');
   civToken = civProfile = civStompClient = civActiveAlert = null;

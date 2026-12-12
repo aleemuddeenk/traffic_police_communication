@@ -26,9 +26,11 @@ ClearPath uses civilians' smartphones and traffic police devices as virtual vehi
   - Authentication tokens (JWT) embed user roles (`ROLE_OFFICER` or `ROLE_CIVILIAN`).
   - Reporting and dispatch endpoints (`POST /api/alerts`, `POST /api/ambulance/**`, `POST /api/duty/**`, `POST /api/location/confirm`) are strictly restricted to police officers. Any civilian attempt returns **HTTP 403 Forbidden**.
   - Civilians can never create, modify, or acknowledge ambulance reports.
-- **Pluggable Civilian OTP Authentication**:
-  - Civilian logs in with mobile number + OTP.
-  - Built behind a clean `OtpService` interface with `MockOtpServiceImpl` (accepts universal test code `123456` or the generated OTP, logging SMS dispatch). In production, easily plug in Twilio, AWS SNS, or MSG91.
+- **Pluggable Civilian Email & Phone OTP via Resend + Supabase Auth**:
+  - Civilian logs in with **Email Address** (plus optional mobile number) and receives a 6-digit verification code via **Resend** (`RESEND_API_KEY`). Falls back cleanly to demo/test code `123456` when `RESEND_API_KEY` is unset.
+  - Upon verification, **Supabase Auth** (`SupabaseAuthService`) creates/syncs the Civilian identity in `auth.users` with immutable `app_metadata.clearpath_role = "ROLE_CIVILIAN"` and mints a Supabase JWT verified via JWKS (`/.well-known/jwks.json`).
+  - **Traffic Police** retain `POLICE-101` Officer ID + Password login (`ROLE_OFFICER`).
+  - PostgreSQL + PostGIS schema with Row Level Security (RLS) is configured on Supabase (`clearpath-v2v`, `https://voatwdmeggmgdmfzxlll.supabase.co`).
 - **Delivery-App Style Police Location Confirmation**:
   - Tapping "Start duty" requests GPS location. If denied, displays `"Please allow location access to continue"` and halts.
   - Displays a Leaflet map with a **fixed center pin**. The officer drags the map so the pin points to their exact post and taps **"Confirm Location"**.
@@ -60,17 +62,36 @@ ClearPath uses civilians' smartphones and traffic police devices as virtual vehi
   - Officer ID: `POLICE-103` | Password: `password123` (HC Anita Sharma, Outer Ring Rd)
 
 ### Civilian Login
-- **Authentication**: Mobile phone number + OTP.
-- **Demo / Mock OTP**: Enter any phone number (e.g. `+91 98765 43210`) and enter test code **`123456`** (or the code shown in the demo hint box).
+- **Authentication**: Email Address (or Mobile number) + 6-digit OTP via Resend, authenticated with Supabase Auth.
+- **Demo / Fallback**: Without `RESEND_API_KEY` set, the UI accepts test code **`123456`** (or the demo code shown on screen).
+
+---
+
+## 4. Environment Variables (Render / Production)
+
+| Variable | Description |
+|---|---|
+| `RESEND_API_KEY` | Your Resend API key (`re_...`) for emailing 6-digit Civilian OTP codes |
+| `RESEND_FROM_EMAIL` | Verified sender address, e.g. `ClearPath Alerts <onboarding@resend.dev>` |
+| `SUPABASE_URL` | `https://voatwdmeggmgdmfzxlll.supabase.co` |
+| `SUPABASE_ANON_KEY` | Project publishable key (`sb_publishable_...`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase secret/service_role key for server-side Supabase Auth user sync & session minting |
+| `DATABASE_URL` | Optional JDBC URL for Supabase PostgreSQL (`jdbc:postgresql://...:6543/postgres?sslmode=require`) |
+| `DATABASE_DRIVER` | `org.postgresql.Driver` (when using Supabase Postgres) |
+| `DATABASE_USERNAME` | Postgres username from Supabase Connect panel |
+| `DATABASE_PASSWORD` | Postgres password from Supabase Connect panel |
+| `ALLOW_MOCK_OTP` | Set `false` in strict production to disable fallback code `123456` |
 
 ---
 
 ## 4. Key Endpoints
 
 ### Authentication
+- `GET /api/auth/config`: Returns public Supabase & Resend readiness configuration.
 - `POST /api/auth/login`: Officer ID + Password -> Returns JWT with `ROLE_OFFICER`.
-- `POST /api/auth/civilian/send-otp`: Sends OTP to mobile number via `OtpService`.
-- `POST /api/auth/civilian/verify-otp`: Verifies OTP (supports fixed `123456`) -> Returns JWT with `ROLE_CIVILIAN`.
+- `POST /api/auth/civilian/send-otp`: Sends 6-digit OTP via **Resend** email (or demo/phone fallback).
+- `POST /api/auth/civilian/verify-otp`: Verifies OTP and issues a **Supabase Auth** JWT (`ROLE_CIVILIAN`) or fallback JWT.
+- `POST /api/auth/supabase/session`: Verifies a client-side Supabase Auth `accessToken` via JWKS and syncs Civilian record.
 
 ### Location Telemetry
 - `POST /api/location/confirm`: Police-only. Saves confirmed center pin post coordinates to DB with timestamp.

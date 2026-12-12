@@ -18,11 +18,11 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
   <!-- App stylesheet -->
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261211c">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261212a">
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v11') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v12') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -608,23 +608,27 @@
       </div>
 
       <h1 class="login-heading" style="margin-top:24px;">Civilian login</h1>
-      <p class="login-subtext">Enter your mobile number to receive real-time ambulance approach alerts.</p>
+      <p class="login-subtext">Enter your email address to receive a 6-digit verification code via Resend and authenticate with Supabase.</p>
 
       <div id="civLoginErrorMsg" class="login-error" role="alert" hidden></div>
 
       <div class="auth-form-card">
-        <!-- Step 1: phone -->
+        <!-- Step 1: email + optional mobile -->
         <div id="civPhoneStep">
           <div class="field-group">
-            <label class="field-label" for="civPhoneInput">Mobile number</label>
+            <label class="field-label" for="civEmailInput">Email address</label>
+            <input type="email" id="civEmailInput" class="field-input" placeholder="you@example.com" autocomplete="email">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="civPhoneInput">Mobile number <span style="font-weight:500;color:var(--ink-3);">(optional)</span></label>
             <input type="tel" id="civPhoneInput" class="field-input" placeholder="+91 98765 43210" autocomplete="tel">
           </div>
-          <button type="button" id="civSendOtpBtn" class="btn-primary-lg" style="margin-bottom:0;">Send OTP</button>
+          <button type="button" id="civSendOtpBtn" class="btn-primary-lg" style="margin-bottom:0;">Send Verification Code</button>
         </div>
 
         <!-- Step 2: OTP -->
         <div id="civOtpStep" style="display:none;">
-          <div class="otp-sent-notice" id="civOtpSentNotice">OTP sent to <strong id="civOtpPhoneDisplay"></strong></div>
+          <div class="otp-sent-notice" id="civOtpSentNotice">Verification code sent to <strong id="civOtpPhoneDisplay"></strong></div>
           <div id="civDemoOtpBox" class="demo-otp-box" style="display:none;">
             ℹ️ Test / Demo OTP: <strong id="civDemoOtpVal"></strong>
           </div>
@@ -633,7 +637,7 @@
             <input type="text" id="civOtpInput" class="field-input field-input-otp tabular-nums" placeholder="123456" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
           </div>
           <button type="button" id="civVerifyOtpBtn" class="btn-primary-lg">Verify and enter →</button>
-          <button type="button" class="btn-link-muted" onclick="civGoBackToPhone()">Change number</button>
+          <button type="button" class="btn-link-muted" onclick="civGoBackToPhone()">Change email / number</button>
         </div>
       </div>
 
@@ -785,10 +789,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
-  <script src="/js/audio-siren.js?v=20261211c"></script>
-  <script src="/js/clearpath-app.js?v=20261211c"></script>
-  <script src="/js/login-canvas.js?v=20261211c"></script>
-  <script src="/js/ui-extras.js?v=20261211c"></script>
-  <script src="/js/civilian-app.js?v=20261211c"></script>
+  <script src="/js/audio-siren.js?v=20261212a"></script>
+  <script src="/js/clearpath-app.js?v=20261212a"></script>
+  <script src="/js/login-canvas.js?v=20261212a"></script>
+  <script src="/js/ui-extras.js?v=20261212a"></script>
+  <script src="/js/civilian-app.js?v=20261212a"></script>
 </body>
 </html>

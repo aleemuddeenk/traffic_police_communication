@@ -1,14 +1,14 @@
-// ClearPath Service Worker v11
-const CACHE_NAME = 'clearpath-v11';
+// ClearPath Service Worker v12
+const CACHE_NAME = 'clearpath-v12';
 const ASSETS_TO_CACHE = [
   '/',
-  '/index.html?v=20261211c',
+  '/index.html?v=20261212a',
   '/privacy.html',
   '/terms.html',
-  '/css/clearpath.css?v=20261211c',
-  '/js/clearpath-app.js?v=20261211c',
-  '/js/civilian-app.js?v=20261211c',
-  '/js/audio-siren.js?v=20261211c',
+  '/css/clearpath.css?v=20261212a',
+  '/js/clearpath-app.js?v=20261212a',
+  '/js/civilian-app.js?v=20261212a',
+  '/js/audio-siren.js?v=20261212a',
   '/manifest.json'
 ];
 

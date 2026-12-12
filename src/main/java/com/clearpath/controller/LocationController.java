@@ -5,9 +5,9 @@ import com.clearpath.model.Civilian;
 import com.clearpath.model.CivilianLocationPing;
 import com.clearpath.model.LocationPing;
 import com.clearpath.model.Officer;
-import com.clearpath.repository.CivilianRepository;
 import com.clearpath.repository.OfficerRepository;
 import com.clearpath.security.CustomUserDetailsService;
+import com.clearpath.service.CivilianLookupService;
 import com.clearpath.service.LocationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -25,16 +25,16 @@ public class LocationController {
 
     private final LocationService locationService;
     private final OfficerRepository officerRepository;
-    private final CivilianRepository civilianRepository;
+    private final CivilianLookupService civilianLookupService;
 
     public LocationController(
             LocationService locationService,
             OfficerRepository officerRepository,
-            CivilianRepository civilianRepository
+            CivilianLookupService civilianLookupService
     ) {
         this.locationService = locationService;
         this.officerRepository = officerRepository;
-        this.civilianRepository = civilianRepository;
+        this.civilianLookupService = civilianLookupService;
     }
 
     /**
@@ -83,9 +83,9 @@ public class LocationController {
 
         // 1. Civilian handling
         if (username.startsWith(CustomUserDetailsService.CIVILIAN_PREFIX)) {
-            String phone = username.substring(CustomUserDetailsService.CIVILIAN_PREFIX.length());
-            Civilian civilian = civilianRepository.findByPhoneNumber(phone)
-                    .orElseGet(() -> civilianRepository.save(new Civilian(phone, "Civilian")));
+            String key = username.substring(CustomUserDetailsService.CIVILIAN_PREFIX.length());
+            Civilian civilian = civilianLookupService.findOrProvisionCivilian(
+                    key, key.contains("@") ? key : null, key.contains("@") ? null : key, null);
 
             CivilianLocationPing ping = locationService.recordCivilianLocation(civilian, dto);
             return ResponseEntity.ok(Map.of(
@@ -128,8 +128,8 @@ public class LocationController {
         String username = userDetails.getUsername();
 
         if (username.startsWith(CustomUserDetailsService.CIVILIAN_PREFIX)) {
-            String phone = username.substring(CustomUserDetailsService.CIVILIAN_PREFIX.length());
-            return civilianRepository.findByPhoneNumber(phone)
+            String key = username.substring(CustomUserDetailsService.CIVILIAN_PREFIX.length());
+            return civilianLookupService.findByIdentifier(key)
                     .flatMap(locationService::getCivilianLocation)
                     .map(ping -> ResponseEntity.ok(Map.of(
                             "latitude", ping.getLatitude(),

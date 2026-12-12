@@ -2,10 +2,12 @@ package com.clearpath.model;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "civilians", indexes = {
-    @Index(name = "idx_civilian_phone", columnList = "phone_number", unique = true)
+    @Index(name = "idx_civilian_phone", columnList = "phone_number", unique = true),
+    @Index(name = "idx_civilian_supabase_uid", columnList = "supabase_user_id")
 })
 public class Civilian {
 
@@ -13,8 +15,14 @@ public class Civilian {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "phone_number", nullable = false, unique = true, length = 20)
+    @Column(name = "phone_number", unique = true, length = 20)
     private String phoneNumber;
+
+    @Column(name = "email", length = 255)
+    private String email;
+
+    @Column(name = "supabase_user_id")
+    private UUID supabaseUserId;
 
     @Column(name = "display_name", length = 100)
     private String displayName;
@@ -36,11 +44,39 @@ public class Civilian {
         this.createdAt = Instant.now();
     }
 
+    public Civilian(String phoneNumber, String email, UUID supabaseUserId, String displayName) {
+        this.phoneNumber = (phoneNumber != null && !phoneNumber.isBlank()) ? phoneNumber : null;
+        this.email = (email != null && !email.isBlank()) ? email.trim().toLowerCase() : null;
+        this.supabaseUserId = supabaseUserId;
+        this.displayName = displayName != null ? displayName : "Civilian";
+        this.createdAt = Instant.now();
+    }
+
+    /**
+     * Canonical identifier suffix used after "CIV:" for Spring Security and STOMP WebSocket routing.
+     */
+    @Transient
+    public String getPrincipalKey() {
+        if (supabaseUserId != null) {
+            return supabaseUserId.toString();
+        }
+        if (email != null && !email.isBlank()) {
+            return email.trim().toLowerCase();
+        }
+        return phoneNumber != null ? phoneNumber : ("civ-" + id);
+    }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
     public String getPhoneNumber() { return phoneNumber; }
     public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email != null ? email.trim().toLowerCase() : null; }
+
+    public UUID getSupabaseUserId() { return supabaseUserId; }
+    public void setSupabaseUserId(UUID supabaseUserId) { this.supabaseUserId = supabaseUserId; }
 
     public String getDisplayName() { return displayName; }
     public void setDisplayName(String displayName) { this.displayName = displayName; }

@@ -2,6 +2,7 @@ package com.clearpath.model;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "officers", indexes = {
@@ -33,6 +34,12 @@ public class Officer {
 
     @Column(length = 20)
     private String phone;
+
+    @Column(length = 255)
+    private String email;
+
+    @Column(name = "supabase_user_id")
+    private UUID supabaseUserId;
 
     @Column(name = "photo_url", length = 500)
     private String photoUrl;
@@ -124,6 +131,22 @@ public class Officer {
 
     public void setPhone(String phone) {
         this.phone = phone;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public UUID getSupabaseUserId() {
+        return supabaseUserId;
+    }
+
+    public void setSupabaseUserId(UUID supabaseUserId) {
+        this.supabaseUserId = supabaseUserId;
     }
 
     public String getPhotoUrl() {

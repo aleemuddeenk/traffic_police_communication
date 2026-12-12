@@ -1,6 +1,6 @@
 package com.clearpath.config;
 
-import com.clearpath.security.JwtTokenProvider;
+import com.clearpath.security.AuthIdentityResolver;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
@@ -11,27 +11,25 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
-import java.util.Collections;
 import java.util.List;
 
 @Configuration
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
-    private final JwtTokenProvider jwtTokenProvider;
+    private final AuthIdentityResolver authIdentityResolver;
 
-    public WebSocketConfig(JwtTokenProvider jwtTokenProvider) {
-        this.jwtTokenProvider = jwtTokenProvider;
+    public WebSocketConfig(AuthIdentityResolver authIdentityResolver) {
+        this.authIdentityResolver = authIdentityResolver;
     }
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
-        // In-memory message broker with destinations for broadcasts and user private queues
         config.enableSimpleBroker("/topic", "/queue");
         config.setApplicationDestinationPrefixes("/app");
         config.setUserDestinationPrefix("/user");
@@ -57,11 +55,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                     String token = null;
                     if (authHeaders != null && !authHeaders.isEmpty()) {
                         String header = authHeaders.get(0);
-                        if (header.startsWith("Bearer ")) {
-                            token = header.substring(7);
-                        } else {
-                            token = header;
-                        }
+                        token = header.startsWith("Bearer ") ? header.substring(7) : header;
                     }
 
                     if (token == null) {
@@ -71,12 +65,16 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                         }
                     }
 
-                    if (token != null && jwtTokenProvider.validateToken(token)) {
-                        String officerId = jwtTokenProvider.getOfficerIdFromToken(token);
-                        UsernamePasswordAuthenticationToken auth =
-                                new UsernamePasswordAuthenticationToken(officerId, null,
-                                        Collections.singletonList(new SimpleGrantedAuthority("ROLE_OFFICER")));
-                        accessor.setUser(auth);
+                    if (token != null) {
+                        authIdentityResolver.authenticateToken(token).ifPresent(auth -> {
+                            Object principalObj = auth.getPrincipal();
+                            String principalName = (principalObj instanceof UserDetails ud)
+                                    ? ud.getUsername()
+                                    : String.valueOf(principalObj);
+                            // Set principal name cleanly ("CIV:<key>" for civilians, officerId for police)
+                            accessor.setUser(new UsernamePasswordAuthenticationToken(
+                                    principalName, null, auth.getAuthorities()));
+                        });
                     }
                 }
                 return message;

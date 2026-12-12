@@ -2,8 +2,8 @@ package com.clearpath.security;
 
 import com.clearpath.model.Civilian;
 import com.clearpath.model.Officer;
-import com.clearpath.repository.CivilianRepository;
 import com.clearpath.repository.OfficerRepository;
+import com.clearpath.service.CivilianLookupService;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -11,11 +11,10 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import java.util.Collections;
+import java.util.List;
 
 /**
- * Loads user details for both officers (by officerId) and civilians (by phone number).
- * The JWT filter resolves role from the token and prefixes the subject with "CIV:" for civilians.
+ * Loads user details for both officers (by officerId/email) and civilians (by UUID, email, or phone).
  */
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
@@ -23,41 +22,54 @@ public class CustomUserDetailsService implements UserDetailsService {
     public static final String CIVILIAN_PREFIX = "CIV:";
 
     private final OfficerRepository officerRepository;
-    private final CivilianRepository civilianRepository;
+    private final CivilianLookupService civilianLookupService;
 
-    public CustomUserDetailsService(OfficerRepository officerRepository, CivilianRepository civilianRepository) {
+    public CustomUserDetailsService(
+            OfficerRepository officerRepository,
+            CivilianLookupService civilianLookupService
+    ) {
         this.officerRepository = officerRepository;
-        this.civilianRepository = civilianRepository;
+        this.civilianLookupService = civilianLookupService;
     }
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         if (username.startsWith(CIVILIAN_PREFIX)) {
-            // Civilian — username is "CIV:<phoneNumber>"
-            String phone = username.substring(CIVILIAN_PREFIX.length());
-            Civilian civilian = civilianRepository.findByPhoneNumber(phone)
-                    .orElseThrow(() -> new UsernameNotFoundException("Civilian not found: " + phone));
+            String key = username.substring(CIVILIAN_PREFIX.length());
+            Civilian civilian = civilianLookupService.findByIdentifier(key)
+                    .orElseThrow(() -> new UsernameNotFoundException("Civilian not found: " + key));
             return new User(
-                    username,
+                    CIVILIAN_PREFIX + civilian.getPrincipalKey(),
                     "{noop}OTP_AUTHENTICATED",
-                    java.util.List.of(
+                    List.of(
                             new SimpleGrantedAuthority("ROLE_CIVILIAN"),
                             new SimpleGrantedAuthority("CIVILIAN")
                     )
             );
         } else {
-            // Officer
             Officer officer = officerRepository.findByOfficerId(username)
                     .orElseThrow(() -> new UsernameNotFoundException("Officer not found: " + username));
-            return new User(
-                    officer.getOfficerId(),
-                    officer.getPasswordHash(),
-                    java.util.List.of(
-                            new SimpleGrantedAuthority("ROLE_OFFICER"),
-                            new SimpleGrantedAuthority("ROLE_POLICE"),
-                            new SimpleGrantedAuthority("POLICE")
-                    )
-            );
+            return buildOfficerUserDetails(officer);
         }
+    }
+
+    public UserDetails loadOfficerByEmailOrId(String identifier) {
+        if (identifier == null || identifier.isBlank()) return null;
+        return officerRepository.findByOfficerId(identifier)
+                .or(() -> officerRepository.findByEmailIgnoreCase(identifier.trim()))
+                .map(this::buildOfficerUserDetails)
+                .orElse(null);
+    }
+
+    private UserDetails buildOfficerUserDetails(Officer officer) {
+        return new User(
+                officer.getOfficerId(),
+                officer.getPasswordHash(),
+                List.of(
+                        new SimpleGrantedAuthority("ROLE_OFFICER"),
+                        new SimpleGrantedAuthority("ROLE_POLICE"),
+                        new SimpleGrantedAuthority("POLICE")
+                )
+        );
     }
 }

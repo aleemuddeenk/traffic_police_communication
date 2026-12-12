@@ -2,18 +2,19 @@ package com.clearpath.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Mock implementation of OtpService for civilian phone verification.
- * Accepts the standard test OTP "123456" or any dynamically generated OTP.
- * In production, replace this with a real SMS gateway implementation.
+ * OTP service supporting both Email OTP (dispatched via Resend) and Phone OTP.
+ * Uses a real random 6-digit OTP when Resend is active for email verification,
+ * while retaining optional test-code compatibility via clearpath.otp.allow-mock-code.
  */
 @Service
 public class MockOtpServiceImpl implements OtpService {
@@ -22,66 +23,89 @@ public class MockOtpServiceImpl implements OtpService {
     public static final String FIXED_MOCK_OTP = "123456";
     private static final long OTP_TTL_SECONDS = 300; // 5 minutes
     private static final int MAX_ATTEMPTS = 5;
-    private static final Random RANDOM = new Random();
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private record OtpEntry(String otp, Instant expiresAt, int attempts) {}
 
     private final Map<String, OtpEntry> store = new ConcurrentHashMap<>();
+    private final EmailService emailService;
+    private final boolean allowMockCode;
+
+    public MockOtpServiceImpl(
+            EmailService emailService,
+            @Value("${clearpath.otp.allow-mock-code:true}") boolean allowMockCode
+    ) {
+        this.emailService = emailService;
+        this.allowMockCode = allowMockCode;
+    }
 
     @Override
-    public String sendOtp(String phoneNumber) {
-        String normalised = normalise(phoneNumber);
-        // Default to fixed mock code for seamless testing, while also storing in registry
-        String otp = FIXED_MOCK_OTP;
+    public String sendOtp(String identifier) {
+        String normalised = normalise(identifier);
+        boolean isEmail = normalised.contains("@");
+
+        // Use cryptographic random OTP when dispatching real email via Resend;
+        // otherwise keep deterministic test code for instant local/demo verification.
+        String otp = (isEmail && emailService.isConfigured())
+                ? String.format("%06d", RANDOM.nextInt(1_000_000))
+                : FIXED_MOCK_OTP;
+
         OtpEntry entry = new OtpEntry(otp, Instant.now().plusSeconds(OTP_TTL_SECONDS), 0);
         store.put(normalised, entry);
 
-        log.info("[SMS-GATEWAY-MOCK] Dispatching OTP to {}: Code is {}", normalised, otp);
+        if (isEmail) {
+            EmailService.EmailSendResult result = emailService.sendOtpEmail(normalised, otp);
+            log.info("[OTP-EMAIL] Target {} dispatched via {} (sent={})",
+                    normalised, result.provider(), result.sent());
+        } else {
+            log.info("[SMS-GATEWAY-MOCK] Dispatching OTP to {}: Code is {}", normalised, otp);
+        }
+
         return otp;
     }
 
     @Override
-    public boolean verifyOtp(String phoneNumber, String submittedOtp) {
+    public boolean verifyOtp(String identifier, String submittedOtp) {
         if (submittedOtp == null || submittedOtp.isBlank()) {
             return false;
         }
 
         String trimmed = submittedOtp.trim();
-
-        // Universal demo code for instant testing
-        if (FIXED_MOCK_OTP.equals(trimmed)) {
-            log.info("OTP verified via fixed mock code for phone: {}", phoneNumber);
-            return true;
-        }
-
-        String normalised = normalise(phoneNumber);
+        String normalised = normalise(identifier);
         OtpEntry entry = store.get(normalised);
 
-        if (entry == null) {
-            log.warn("OTP verify attempt for unregistered phone: {}", normalised);
-            return false;
+        if (entry != null) {
+            if (Instant.now().isAfter(entry.expiresAt())) {
+                store.remove(normalised);
+                log.warn("OTP expired for identifier: {}", normalised);
+                return false;
+            }
+            if (entry.attempts() >= MAX_ATTEMPTS) {
+                store.remove(normalised);
+                log.warn("Max OTP attempts exceeded for identifier: {}", normalised);
+                return false;
+            }
+            if (entry.otp().equals(trimmed)) {
+                store.remove(normalised);
+                log.info("OTP verified successfully for identifier: {}", normalised);
+                return true;
+            }
+            if (!allowMockCode) {
+                store.put(normalised, new OtpEntry(entry.otp(), entry.expiresAt(), entry.attempts() + 1));
+                log.warn("Incorrect OTP for identifier: {} (attempt {}/{})", normalised, entry.attempts() + 1, MAX_ATTEMPTS);
+                return false;
+            }
         }
 
-        if (Instant.now().isAfter(entry.expiresAt())) {
+        if (allowMockCode && FIXED_MOCK_OTP.equals(trimmed)) {
+            log.info("OTP verified via fallback demo code for identifier: {}", normalised);
             store.remove(normalised);
-            log.warn("OTP expired for phone: {}", normalised);
-            return false;
-        }
-
-        if (entry.attempts() >= MAX_ATTEMPTS) {
-            store.remove(normalised);
-            log.warn("Max OTP attempts exceeded for phone: {}", normalised);
-            return false;
-        }
-
-        if (entry.otp().equals(trimmed)) {
-            store.remove(normalised);
-            log.info("Dynamic OTP verified successfully for phone: {}", normalised);
             return true;
         }
 
-        store.put(normalised, new OtpEntry(entry.otp(), entry.expiresAt(), entry.attempts() + 1));
-        log.warn("Incorrect OTP for phone: {} (attempt {}/{})", normalised, entry.attempts() + 1, MAX_ATTEMPTS);
+        if (entry != null) {
+            store.put(normalised, new OtpEntry(entry.otp(), entry.expiresAt(), entry.attempts() + 1));
+        }
         return false;
     }
 
@@ -91,7 +115,12 @@ public class MockOtpServiceImpl implements OtpService {
         store.entrySet().removeIf(e -> now.isAfter(e.getValue().expiresAt()));
     }
 
-    private String normalise(String phone) {
-        return phone == null ? "" : phone.trim().replaceAll("[^+\\d]", "");
+    private String normalise(String identifier) {
+        if (identifier == null) return "";
+        String trimmed = identifier.trim();
+        if (trimmed.contains("@")) {
+            return trimmed.toLowerCase();
+        }
+        return trimmed.replaceAll("[^+\\d]", "");
     }
 }
