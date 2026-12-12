@@ -14,8 +14,9 @@ import java.util.Map;
 /**
  * Normalizes PostgreSQL connection URLs (including Supabase / Render libpq URIs like
  * postgres://... or postgresql://...) before DataSource and HibernateJpaConfiguration initialize.
- * Automatically configures PostgreSQL driver, Hibernate PostgreSQLDialect (supporting PostGIS),
- * SSL, and PgBouncer transaction pooler compatibility (prepareThreshold=0).
+ * Automatically configures PostgreSQL driver, Hibernate PostgreSQLDialect, SSL,
+ * PgBouncer transaction pooler compatibility (prepareThreshold=0), and Supabase Supavisor
+ * tenant usernames (postgres.<project-ref>).
  */
 public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProcessor {
 
@@ -41,31 +42,51 @@ public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProce
         }
 
         Map<String, Object> overrides = new LinkedHashMap<>();
+        String extractedHost = null;
+        String extractedUser = null;
 
         try {
-            String uriInput = lower.startsWith("jdbc:") ? cleaned.substring(5) : cleaned;
-            if (uriInput.toLowerCase().startsWith("postgres://")) {
-                uriInput = "postgresql://" + uriInput.substring("postgres://".length());
+            String withoutJdbc = lower.startsWith("jdbc:") ? cleaned.substring(5) : cleaned;
+            String normalizedScheme = withoutJdbc.toLowerCase().startsWith("postgres://")
+                    ? "postgresql://" + withoutJdbc.substring("postgres://".length())
+                    : withoutJdbc;
+
+            // Safely split userinfo at the LAST '@' before host/path so unencoded '@' or '#' in passwords work
+            String schemePrefix = "postgresql://";
+            String afterScheme = normalizedScheme.substring(schemePrefix.length());
+            int slashIdx = afterScheme.indexOf('/');
+            String authorityPart = slashIdx >= 0 ? afterScheme.substring(0, slashIdx) : afterScheme;
+            String restPart = slashIdx >= 0 ? afterScheme.substring(slashIdx) : "/postgres";
+
+            int lastAt = authorityPart.lastIndexOf('@');
+            String userInfo = null;
+            String hostPortPart = authorityPart;
+            if (lastAt >= 0) {
+                userInfo = authorityPart.substring(0, lastAt);
+                hostPortPart = authorityPart.substring(lastAt + 1);
             }
 
-            URI uri = new URI(uriInput);
-            String host = uri.getHost();
-            int port = uri.getPort();
-            String path = (uri.getRawPath() == null || uri.getRawPath().isBlank()) ? "/postgres" : uri.getRawPath();
-            String query = uri.getRawQuery();
+            URI hostUri = new URI(schemePrefix + hostPortPart + restPart);
+            String host = hostUri.getHost();
+            int port = hostUri.getPort();
+            String path = (hostUri.getRawPath() == null || hostUri.getRawPath().isBlank()) ? "/postgres" : hostUri.getRawPath();
+            String query = hostUri.getRawQuery();
+            extractedHost = host;
 
-            // Extract embedded username:password from URI if present and not overridden by env vars
-            String userInfo = uri.getRawUserInfo();
             if (userInfo != null && !userInfo.isBlank()) {
                 int colonIdx = userInfo.indexOf(':');
                 String urlUser = colonIdx >= 0 ? userInfo.substring(0, colonIdx) : userInfo;
                 String urlPass = colonIdx >= 0 ? userInfo.substring(colonIdx + 1) : "";
+                extractedUser = decodeSafe(urlUser);
 
-                if (isBlank(environment.getProperty("DATABASE_USERNAME")) && !urlUser.isBlank()) {
-                    overrides.put("spring.datasource.username", URLDecoder.decode(urlUser, StandardCharsets.UTF_8));
+                String envUser = environment.getProperty("DATABASE_USERNAME");
+                boolean isPooler = host != null && host.contains("pooler.supabase.com");
+                if ((isBlank(envUser) || (isPooler && "postgres".equalsIgnoreCase(envUser.trim()) && extractedUser.contains(".")))
+                        && !extractedUser.isBlank()) {
+                    overrides.put("spring.datasource.username", extractedUser);
                 }
                 if (isBlank(environment.getProperty("DATABASE_PASSWORD")) && !urlPass.isBlank()) {
-                    overrides.put("spring.datasource.password", URLDecoder.decode(urlPass, StandardCharsets.UTF_8));
+                    overrides.put("spring.datasource.password", decodeSafe(urlPass));
                 }
             }
 
@@ -81,8 +102,8 @@ public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProce
                     jdbcUrl.append("?").append(finalQuery);
                 }
                 overrides.put("spring.datasource.url", jdbcUrl.toString());
-            } else if (!lower.startsWith("jdbc:")) {
-                overrides.put("spring.datasource.url", "jdbc:" + uriInput);
+            } else {
+                overrides.put("spring.datasource.url", "jdbc:" + normalizedScheme);
             }
         } catch (Exception ignored) {
             if (!lower.startsWith("jdbc:")) {
@@ -95,6 +116,23 @@ public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProce
             }
         }
 
+        // If connecting to Supabase Shared Pooler with plain "postgres" username, append .<project-ref>
+        if (extractedHost != null && extractedHost.contains("pooler.supabase.com")) {
+            String effectiveUser = overrides.containsKey("spring.datasource.username")
+                    ? String.valueOf(overrides.get("spring.datasource.username"))
+                    : firstNonBlank(environment.getProperty("DATABASE_USERNAME"), extractedUser);
+
+            if ("postgres".equalsIgnoreCase(effectiveUser != null ? effectiveUser.trim() : "")) {
+                String supaRef = extractSupabaseRef(firstNonBlank(
+                        environment.getProperty("SUPABASE_URL"),
+                        environment.getProperty("clearpath.supabase.url")
+                ));
+                if (supaRef != null && !supaRef.isBlank()) {
+                    overrides.put("spring.datasource.username", "postgres." + supaRef);
+                }
+            }
+        }
+
         overrides.put("spring.datasource.driver-class-name", "org.postgresql.Driver");
         overrides.put("spring.jpa.database-platform", "org.hibernate.dialect.PostgreSQLDialect");
         overrides.put("spring.jpa.properties.hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
@@ -102,6 +140,26 @@ public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProce
         overrides.put("spring.h2.console.enabled", "false");
 
         environment.getPropertySources().addFirst(new MapPropertySource("clearpathDatabaseUrlOverrides", overrides));
+    }
+
+    private String extractSupabaseRef(String supabaseUrl) {
+        if (supabaseUrl == null || supabaseUrl.isBlank()) return null;
+        try {
+            URI u = new URI(supabaseUrl.trim());
+            String h = u.getHost();
+            if (h != null && h.endsWith(".supabase.co")) {
+                return h.substring(0, h.indexOf(".supabase.co"));
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private String decodeSafe(String s) {
+        try {
+            return URLDecoder.decode(s, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return s;
+        }
     }
 
     private String ensureSupabaseParams(String query, String host, int port) {
@@ -112,7 +170,6 @@ public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProce
         if (isSupabase && !lowerQ.contains("sslmode=")) {
             appendParam(q, "sslmode=require");
         }
-        // Supabase Transaction Pooler (port 6543) requires prepareThreshold=0 for pgjdbc
         if ((isSupabase || port == 6543) && !lowerQ.contains("preparethreshold=")) {
             appendParam(q, "prepareThreshold=0");
         }

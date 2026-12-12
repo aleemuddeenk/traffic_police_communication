@@ -112,4 +112,23 @@ class ResendAndSupabaseAuthTest {
         assertEquals("mySecret", env.getProperty("spring.datasource.password"));
         assertEquals("org.hibernate.dialect.PostgreSQLDialect", env.getProperty("spring.jpa.database-platform"));
     }
+
+    @Test
+    @DisplayName("DatabaseUrlEnvironmentPostProcessor handles special password characters and auto-appends Supabase ref to pooler user")
+    void testDatabaseUrlPostProcessorSpecialPasswordAndPoolerUser() {
+        MockEnvironment env = new MockEnvironment();
+        env.getPropertySources().addFirst(new MapPropertySource("testEnv", Map.of(
+                "DATABASE_URL", "postgresql://postgres:p@ss#123@aws-0-ap-south-1.pooler.supabase.com:5432/postgres",
+                "SUPABASE_URL", "https://voatwdmeggmgdmfzxlll.supabase.co"
+        )));
+
+        new DatabaseUrlEnvironmentPostProcessor().postProcessEnvironment(env, new SpringApplication());
+
+        assertEquals(
+                "jdbc:postgresql://aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require&prepareThreshold=0",
+                env.getProperty("spring.datasource.url")
+        );
+        assertEquals("postgres.voatwdmeggmgdmfzxlll", env.getProperty("spring.datasource.username"));
+        assertEquals("p@ss#123", env.getProperty("spring.datasource.password"));
+    }
 }
