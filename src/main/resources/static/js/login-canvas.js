@@ -2,7 +2,7 @@
  * ClearPath — Login screen animated map canvas
  * Draws a live ambulance dot moving along a road with
  * a forward-facing cone and radar rings sweeping ahead.
- * Illustrates the "3 km forward-only" dispatch concept.
+ * Illustrates the "5 km forward-only" dispatch concept.
  */
 (function () {
   const canvas = document.getElementById('loginMapCanvas');

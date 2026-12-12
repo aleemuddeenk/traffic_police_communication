@@ -629,6 +629,10 @@ async function handleConfirmPoliceLocation() {
     if (drawer) drawer.style.display = '';
     if (floatBar) floatBar.style.display = '';
 
+    if (AppState.map) {
+      AppState.map.off('move', onMapMoveForPin);
+    }
+
     if (AppState.officerMarker) {
       AppState.officerMarker.setLatLng([center.lat, center.lng]);
       AppState.officerMarker.setOpacity(1);
@@ -786,18 +790,9 @@ function initMap() {
   const officerName = AppState.officer ? `${AppState.officer.rank} ${AppState.officer.name}` : 'Police Officer';
   AppState.officerMarker = L.marker([AppState.coords.lat, AppState.coords.lon], {
     icon: officerIcon,
-    draggable: true
+    draggable: false
   }).addTo(AppState.map)
-    .bindPopup(`<b>${officerName}</b><br><small style="color:#1354C4;font-weight:600;">💡 Drag pin or tap map to move patrol post</small>`);
-
-  AppState.officerMarker.on('dragend', function(e) {
-    const pos = e.target.getLatLng();
-    setManualPoliceLocation(pos.lat, pos.lng, true);
-  });
-
-  AppState.map.on('click', function(e) {
-    setManualPoliceLocation(e.latlng.lat, e.latlng.lng, true);
-  });
+    .bindPopup(`<b>${officerName}</b><br><small style="color:#1354C4;font-weight:600;">📍 Tap "Pick on Map" button to change patrol post</small>`);
 
   updateCoordsDisplay();
   updateLocationModeBadges();
@@ -1020,7 +1015,7 @@ async function handleTriggerAlert() {
     // Count-up animation for notified count
     animateCountUp(data.notifiedCount);
 
-    alert(`Alert dispatched. ${data.notifiedCount} officers within 3 km ahead have been notified.`);
+    alert(`Alert dispatched. ${data.notifiedCount} officers within 5 km ahead have been notified.`);
   } catch (err) {
     alert('Failed to trigger alert. Check connection.');
   }

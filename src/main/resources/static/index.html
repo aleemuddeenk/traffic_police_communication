@@ -18,11 +18,11 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
   <!-- App stylesheet -->
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261212a">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261212b">
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v12') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v13') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -72,7 +72,7 @@
                 <span class="role-chooser-label">Traffic Police</span>
                 <span class="role-badge role-badge-blue">DISPATCH ACCESS</span>
               </div>
-              <div class="role-chooser-desc">Spot ambulances, set travel direction, and alert vehicles up to 3 km ahead.</div>
+              <div class="role-chooser-desc">Spot ambulances, set travel direction, and alert vehicles up to 5 km ahead.</div>
             </div>
             <svg class="role-chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M7.5 4.5l5.5 5.5-5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -113,7 +113,7 @@
             <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>
           </svg>
         </div>
-        <div class="v2v-navy-text">Forward-Cone V2V Alerting • 3 km ahead • No vehicle hardware required</div>
+        <div class="v2v-navy-text">Forward-Cone V2V Alerting • 5 km ahead • No vehicle hardware required</div>
       </div>
 
       <footer class="login-footer">
@@ -128,7 +128,7 @@
       <canvas id="loginMapCanvas" class="login-map-canvas"></canvas>
       <div class="login-map-caption">
         <div class="login-map-caption-title">Forward-only alert</div>
-        <div class="login-map-caption-desc">Alerts reach users up to 3 km ahead within a 60° cone of travel.</div>
+        <div class="login-map-caption-desc">Alerts reach users up to 5 km ahead within a 60° cone of travel.</div>
       </div>
     </div>
   </div>
@@ -408,7 +408,7 @@
 
       <div class="modal-body">
         <p class="modal-instruction">
-          Which direction is the ambulance travelling? Police and civilians within 3 km ahead will be alerted.
+          Which direction is the ambulance travelling? Police and civilians within 5 km ahead will be alerted.
         </p>
 
         <!-- Visual compass dial -->
@@ -789,10 +789,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
-  <script src="/js/audio-siren.js?v=20261212a"></script>
-  <script src="/js/clearpath-app.js?v=20261212a"></script>
-  <script src="/js/login-canvas.js?v=20261212a"></script>
-  <script src="/js/ui-extras.js?v=20261212a"></script>
-  <script src="/js/civilian-app.js?v=20261212a"></script>
+  <script src="/js/audio-siren.js?v=20261212b"></script>
+  <script src="/js/clearpath-app.js?v=20261212b"></script>
+  <script src="/js/login-canvas.js?v=20261212b"></script>
+  <script src="/js/ui-extras.js?v=20261212b"></script>
+  <script src="/js/civilian-app.js?v=20261212b"></script>
 </body>
 </html>

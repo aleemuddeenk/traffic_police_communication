@@ -9,7 +9,7 @@ import java.util.Map;
 public class SpatialMathService {
 
     public static final double EARTH_RADIUS_KM = 6371.0088;
-    public static final double MAX_TARGET_RADIUS_KM = 3.0;
+    public static final double MAX_TARGET_RADIUS_KM = 5.0;
     public static final double PROXIMITY_OVERRIDE_KM = 0.2; // 200 meters
     public static final double MAX_FORWARD_ANGLE_DEG = 60.0; // +/- 60 degrees
 
@@ -74,7 +74,7 @@ public class SpatialMathService {
 
     /**
      * Checks if a target officer is "ahead" of the ambulance according to the targeting rules:
-     * 1. Distance must be within max radius (3.0 km).
+     * 1. Distance must be within max radius (5.0 km).
      * 2. If within 200 meters (0.2 km), always considered ahead (close-proximity intersection safety).
      * 3. Otherwise, the bearing from the ambulance to the officer must be within +/- 60 degrees
      *    of the ambulance's facing direction.
@@ -91,7 +91,7 @@ public class SpatialMathService {
         double distanceKm = calculateDistanceKm(ambulanceLat, ambulanceLon, officerLat, officerLon);
 
         if (distanceKm > MAX_TARGET_RADIUS_KM) {
-            return new TargetCheckResult(false, distanceKm, 0.0, 0.0, "Out of 3 km radius");
+            return new TargetCheckResult(false, distanceKm, 0.0, 0.0, "Out of 5 km radius");
         }
 
         // Close proximity safety: within 200 meters, always alert

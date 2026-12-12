@@ -122,9 +122,9 @@ public class AlertService {
         alert.setConnectingRoadsJson(connectingRoadsJson);
         AmbulanceAlert savedAlert = alertRepository.save(alert);
 
-        // Spatial query candidates within 3.5 km bounding box (to cover 3.0 km sphere)
+        // Spatial query candidates within 5.5 km bounding box (to cover 5.0 km radius)
         SpatialMathService.BoundingBox bbox = spatialMathService.calculateBoundingBox(
-                request.latitude(), request.longitude(), 3.5);
+                request.latitude(), request.longitude(), 5.5);
 
         Instant recentThreshold = Instant.now().minusSeconds(1800); // 30 minutes
         List<LocationPing> candidates = locationPingRepository.findOnDutyCandidatesInBoundingBox(
@@ -146,7 +146,7 @@ public class AlertService {
                     ping.getLongitude()
             );
 
-            // Strict forward-only filter: must be within 3 km AND (<= 200m OR within +/- 60 deg cone)
+            // Strict forward-only filter: must be within 5 km AND (<= 200m OR within +/- 60 deg cone)
             if (eval.isEligible()) {
                 AlertRecipient recipient = new AlertRecipient(
                         savedAlert,

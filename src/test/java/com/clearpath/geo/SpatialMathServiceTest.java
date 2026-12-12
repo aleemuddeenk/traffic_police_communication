@@ -68,7 +68,7 @@ class SpatialMathServiceTest {
     }
 
     @Test
-    @DisplayName("Should accept officer directly ahead on forward trajectory (< 3 km, angle = 0)")
+    @DisplayName("Should accept officer directly ahead on forward trajectory (< 5 km, angle = 0)")
     void testTargetDirectlyAheadAccepted() {
         double ambulanceHeading = 0.0; // Facing North
         double officerLat = BASE_LAT + 0.01; // ~1.1 km North
@@ -78,7 +78,7 @@ class SpatialMathServiceTest {
                 BASE_LAT, BASE_LON, ambulanceHeading, officerLat, officerLon);
 
         assertTrue(result.isEligible(), "Officer directly ahead should be eligible");
-        assertTrue(result.distanceKm() < 3.0, "Distance must be within 3 km");
+        assertTrue(result.distanceKm() < 5.0, "Distance must be within 5 km");
         assertEquals(0.0, result.angularDiffDeg(), 1.0);
     }
 
@@ -128,8 +128,8 @@ class SpatialMathServiceTest {
     }
 
     @Test
-    @DisplayName("Should REJECT officer beyond 3 km even if directly ahead")
-    void testTargetBeyond3KmRejected() {
+    @DisplayName("Should accept officer at ~4.4 km ahead within 5 km radius")
+    void testTargetAt4KmWithin5KmAccepted() {
         double ambulanceHeading = 0.0; // Facing North
         double officerLat = BASE_LAT + 0.04; // ~4.4 km North
         double officerLon = BASE_LON;
@@ -137,8 +137,22 @@ class SpatialMathServiceTest {
         SpatialMathService.TargetCheckResult result = spatialMathService.evaluateTarget(
                 BASE_LAT, BASE_LON, ambulanceHeading, officerLat, officerLon);
 
-        assertFalse(result.isEligible(), "Officer beyond 3 km must be rejected");
-        assertTrue(result.distanceKm() > 3.0);
+        assertTrue(result.isEligible(), "Officer at ~4.4 km ahead must be accepted under 5 km limit");
+        assertTrue(result.distanceKm() > 3.0 && result.distanceKm() <= 5.0);
+    }
+
+    @Test
+    @DisplayName("Should REJECT officer beyond 5 km even if directly ahead")
+    void testTargetBeyond5KmRejected() {
+        double ambulanceHeading = 0.0; // Facing North
+        double officerLat = BASE_LAT + 0.05; // ~5.56 km North
+        double officerLon = BASE_LON;
+
+        SpatialMathService.TargetCheckResult result = spatialMathService.evaluateTarget(
+                BASE_LAT, BASE_LON, ambulanceHeading, officerLat, officerLon);
+
+        assertFalse(result.isEligible(), "Officer beyond 5 km must be rejected");
+        assertTrue(result.distanceKm() > 5.0);
     }
 
     @Test
