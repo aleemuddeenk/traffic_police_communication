@@ -1891,3 +1891,75 @@ button { font-family: var(--font-body); }
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* ════════════════════════════════════════════════════════════
+   POLICY & LEGAL PAGES (Privacy / Terms — Stitch Design)
+   ════════════════════════════════════════════════════════════ */
+.policy-page {
+  background: var(--sky-50);
+  color: var(--ink);
+  min-height: 100dvh;
+}
+.policy-main {
+  max-width: 780px;
+  margin: 28px auto 48px;
+  padding: 0 16px;
+}
+.policy-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 28px 26px;
+  box-shadow: var(--shadow-sm);
+}
+.policy-title {
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  margin-bottom: 6px;
+}
+.policy-meta {
+  font-size: 0.85rem;
+  color: var(--ink-2);
+  padding-bottom: 16px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--divider);
+}
+.policy-section {
+  margin-bottom: 20px;
+}
+.policy-section h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--blue-dark);
+  margin-bottom: 6px;
+}
+.policy-section p,
+.policy-section li {
+  font-size: 0.93rem;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.policy-section ul {
+  margin-top: 8px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.policy-section code {
+  background: var(--sky-100);
+  color: var(--blue-dark);
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85em;
+}
+.policy-footer {
+  margin-top: 26px;
+  padding-top: 14px;
+  border-top: 1px solid var(--divider);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}

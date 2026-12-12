@@ -3,75 +3,65 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Privacy Policy - ClearPath Emergency Dispatch System</title>
+  <title>Privacy Policy — ClearPath V2V Ambulance Alert System</title>
+  <meta name="theme-color" content="#0D1B2A">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261017">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261211c">
 </head>
-<body style="background:#F4F7FC; color:#1A2332;">
+<body class="policy-page">
 
-  <header class="gov-header">
-    <div class="brand-wrapper">
-      <div class="gov-emblem">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+  <header class="app-header app-header-navy" role="banner">
+    <div class="header-brand">
+      <div class="brand-badge-sm">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true">
+          <path d="M12 2L4 5.5v6.5c0 5 3.4 9.6 8 11 4.6-1.4 8-6 8-11V5.5L12 2z"/>
         </svg>
       </div>
       <div>
-        <div class="brand-title">ClearPath</div>
-        <div class="brand-subtitle">Traffic Police Department</div>
+        <div class="header-brand-name">ClearPath</div>
+        <div style="font-size:0.72rem; color:#CBD5E1; font-weight:600; margin-top:2px;">V2V Ambulance Alert System</div>
       </div>
     </div>
-    <a href="/" class="btn btn-secondary btn-sm" style="width:auto; text-decoration:none;">Back to Dispatch</a>
+    <a href="/" class="btn-end-duty" style="text-decoration:none;">← Back to App</a>
   </header>
 
-  <main style="max-width: 800px; margin: 32px auto; padding: 0 20px;">
-    <div style="background:#FFFFFF; border:1px solid #CEDCEC; border-radius:6px; padding: 32px 36px; box-shadow: 0 2px 8px rgba(11,61,145,0.06);">
-      
-      <h1 style="color:#0B3D91; font-size:1.8rem; margin-bottom: 8px;">Police Department Telemetry Privacy Policy</h1>
-      <p style="color:#5A6A80; font-size:0.88rem; margin-bottom: 24px; border-bottom: 1px solid #CEDCEC; padding-bottom: 12px;">
-        Standard Operating Procedure (SOP) Reference: CP-SEC-2026-POL | Effective Date: October 2026
-      </p>
+  <main class="policy-main">
+    <article class="policy-card">
+      <div class="role-badge role-badge-blue" style="margin-bottom:10px;">PRIVACY &amp; TELEMETRY</div>
+      <h1 class="policy-title">Privacy Policy</h1>
+      <p class="policy-meta">Standard Operating Procedure: CP-SEC-2026-V2V · Covers Traffic Police &amp; Civilian Users</p>
 
-      <section style="margin-bottom: 24px;">
-        <h2 style="color:#0B3D91; font-size:1.15rem; margin-bottom: 8px;">1. Operational Purpose</h2>
-        <p style="font-size:0.92rem; line-height:1.6; color:#1A2332;">
-          ClearPath is an authorized internal government dispatch network designed exclusively for verified traffic police officers. Its sole function is the coordination of emergency vehicle route clearance along active corridors. This service is restricted to verified law enforcement personnel.
-        </p>
+      <section class="policy-section">
+        <h2>1. Operational Purpose</h2>
+        <p>ClearPath is a real-time Vehicle-to-Vehicle (V2V) emergency clearance network connecting verified Traffic Police officers and participating Civilians via existing smartphones. Its sole purpose is notifying road users ahead of an approaching ambulance so traffic can clear safely.</p>
       </section>
 
-      <section style="margin-bottom: 24px;">
-        <h2 style="color:#0B3D91; font-size:1.15rem; margin-bottom: 8px;">2. Telemetry and Location Data Collection</h2>
-        <p style="font-size:0.92rem; line-height:1.6; color:#1A2332;">
-          Location coordinates (latitude, longitude, heading, and movement speed) are captured strictly while an officer maintains an active "ON DUTY" status. Telemetry collection terminates immediately when the officer selects "END DUTY" or when a session expires. Offline or off-duty location tracking is strictly prohibited by system architecture.
-        </p>
+      <section class="policy-section">
+        <h2>2. Location &amp; GPS Data Collection</h2>
+        <p>GPS coordinates (latitude, longitude, heading, and speed) are collected only after explicit browser permission is granted and only while actively sharing:</p>
+        <ul>
+          <li><strong>Traffic Police:</strong> Coordinates are captured after confirming your patrol spot on the map and terminate immediately when you tap <strong>End duty</strong> or sign out.</li>
+          <li><strong>Civilians:</strong> Coordinates are shared silently while signed into the view-only dashboard and stop immediately when you tap <strong>Logout</strong> or close the session.</li>
+        </ul>
       </section>
 
-      <section style="margin-bottom: 24px;">
-        <h2 style="color:#0B3D91; font-size:1.15rem; margin-bottom: 8px;">3. Data Access and Retention Policy</h2>
-        <p style="font-size:0.92rem; line-height:1.6; color:#1A2332;">
-          All location pings, alert transmissions, and officer acknowledgments are recorded in a secured audit log for chain-of-custody compliance. Telemetry records are retained in compliance with jurisdictional law enforcement data retention mandates and are accessible solely to authorized division dispatch supervisors.
-        </p>
+      <section class="policy-section">
+        <h2>3. Civilian Privacy Protection</h2>
+        <p>Civilian phone numbers and exact coordinates are never exposed to other civilians or public interfaces. Alerts are routed privately via authenticated WebSocket channels solely to compute proximity and direction vectors.</p>
       </section>
 
-      <section style="margin-bottom: 24px;">
-        <h2 style="color:#0B3D91; font-size:1.15rem; margin-bottom: 8px;">4. Security and Cryptographic Standards</h2>
-        <p style="font-size:0.92rem; line-height:1.6; color:#1A2332;">
-          Authentication tokens are signed using HMAC-SHA256 with 24-hour expiration intervals. Passwords are encrypted using salted BCrypt hashing. Network transport across client devices and dispatch brokers is enforced via TLS encryption.
-        </p>
+      <section class="policy-section">
+        <h2>4. Security &amp; Authentication</h2>
+        <p>All sessions use role-scoped signed JWT tokens (<code>ROLE_OFFICER</code> / <code>ROLE_CIVILIAN</code>), BCrypt password hashing for police credentials, OTP verification for civilian logins, and TLS-encrypted HTTPS/WSS transport.</p>
       </section>
 
-      <section style="margin-bottom: 24px;">
-        <h2 style="color:#0B3D91; font-size:1.15rem; margin-bottom: 8px;">5. Department Contact</h2>
-        <p style="font-size:0.92rem; line-height:1.6; color:#1A2332;">
-          Inquiries regarding this policy or system auditing may be directed to the Traffic Police Dispatch Communications Division, Information Security Unit.
-        </p>
-      </section>
-
-      <div style="margin-top: 32px; padding-top: 16px; border-top: 1px solid #CEDCEC; font-size:0.8rem; color:#5A6A80;">
-        ClearPath Law Enforcement Dispatch System. Authorized internal use only.
+      <div class="policy-footer">
+        ClearPath V2V Emergency Clearance System · Privacy Policy
       </div>
-
-    </div>
+    </article>
   </main>
 
 </body>

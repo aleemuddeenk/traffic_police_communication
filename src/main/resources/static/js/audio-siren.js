@@ -99,6 +99,7 @@ class SirenSynthesizer {
   }
 
   stop() {
+    const wasPlaying = this.isPlaying || this.vibrateInterval !== null || this.oscillator !== null;
     this.isPlaying = false;
 
     if (this.autoStopTimer) {
@@ -114,8 +115,8 @@ class SirenSynthesizer {
       this.vibrateInterval = null;
     }
 
-    // Cancel all device vibrations immediately
-    if ('vibrate' in navigator) {
+    // Cancel device vibration only when siren/vibration was active (avoids console block before gesture)
+    if (wasPlaying && 'vibrate' in navigator) {
       try {
         navigator.vibrate(0);
         navigator.vibrate([]);
@@ -159,10 +160,11 @@ window.ambulanceSiren = new SirenSynthesizer();
 
 // Global utility stop functions accessible everywhere
 window.stopAmbulanceAlarm = function() {
+  const wasPlaying = window.ambulanceSiren && (window.ambulanceSiren.isPlaying || window.ambulanceSiren.vibrateInterval !== null);
   if (window.ambulanceSiren) {
     window.ambulanceSiren.stop();
   }
-  if ('vibrate' in navigator) {
+  if (wasPlaying && 'vibrate' in navigator) {
     try {
       navigator.vibrate(0);
       navigator.vibrate([]);
