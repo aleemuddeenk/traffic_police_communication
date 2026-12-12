@@ -1,17 +1,24 @@
 package com.clearpath;
 
+import com.clearpath.config.DatabaseUrlEnvironmentPostProcessor;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.SpringApplication;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.http.MediaType;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.util.Map;
+
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -84,5 +91,25 @@ class ResendAndSupabaseAuthTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token", not(emptyOrNullString())))
                 .andExpect(jsonPath("$.profile.officerId").value("POLICE-101"));
+    }
+
+    @Test
+    @DisplayName("DatabaseUrlEnvironmentPostProcessor normalizes Supabase postgresql:// URIs and sets PostgreSQLDialect")
+    void testDatabaseUrlPostProcessorNormalizesSupabaseUri() {
+        MockEnvironment env = new MockEnvironment();
+        env.getPropertySources().addFirst(new MapPropertySource("testEnv", Map.of(
+                "DATABASE_URL", "postgresql://postgres.voatwdmeggmgdmfzxlll:mySecret@aws-0-ap-south-1.pooler.supabase.com:6543/postgres"
+        )));
+
+        new DatabaseUrlEnvironmentPostProcessor().postProcessEnvironment(env, new SpringApplication());
+
+        assertEquals(
+                "jdbc:postgresql://aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require&prepareThreshold=0",
+                env.getProperty("spring.datasource.url")
+        );
+        assertEquals("org.postgresql.Driver", env.getProperty("spring.datasource.driver-class-name"));
+        assertEquals("postgres.voatwdmeggmgdmfzxlll", env.getProperty("spring.datasource.username"));
+        assertEquals("mySecret", env.getProperty("spring.datasource.password"));
+        assertEquals("org.hibernate.dialect.PostgreSQLDialect", env.getProperty("spring.jpa.database-platform"));
     }
 }
