@@ -1145,6 +1145,10 @@ async function handleTriggerAlert() {
 
     subscribeToAlertUpdates(data.alertId);
 
+    const officerCount = data.notifiedCount || 0;
+    const civCount = data.civilianNotifiedCount || 0;
+    const summaryText = `${officerCount} officer${officerCount === 1 ? '' : 's'} & ${civCount} civilian${civCount === 1 ? '' : 's'} alerted`;
+
     // Plot ambulance on map
     if (AppState.map) {
       if (AppState.ambulanceMarker) AppState.map.removeLayer(AppState.ambulanceMarker);
@@ -1156,14 +1160,14 @@ async function handleTriggerAlert() {
       });
       AppState.ambulanceMarker = L.marker([AppState.coords.lat, AppState.coords.lon], { icon: ambIcon })
         .addTo(AppState.map)
-        .bindPopup(`<b>Ambulance dispatched (${data.compassDirection})</b><br>${data.notifiedCount} officers alerted`)
+        .bindPopup(`<b>Ambulance dispatched (${data.compassDirection})</b><br>${summaryText}`)
         .openPopup();
     }
 
     // Count-up animation for notified count
-    animateCountUp(data.notifiedCount);
+    animateCountUp(officerCount);
 
-    alert(`Alert dispatched. ${data.notifiedCount} officers within 5 km ahead have been notified.`);
+    alert(`Alert dispatched. ${summaryText} within 5 km ahead.`);
   } catch (err) {
     alert('Failed to trigger alert. Check connection.');
   }

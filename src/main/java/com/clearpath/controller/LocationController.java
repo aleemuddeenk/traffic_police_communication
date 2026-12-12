@@ -84,8 +84,9 @@ public class LocationController {
         // 1. Civilian handling
         if (username.startsWith(CustomUserDetailsService.CIVILIAN_PREFIX)) {
             String key = username.substring(CustomUserDetailsService.CIVILIAN_PREFIX.length());
-            Civilian civilian = civilianLookupService.findOrProvisionCivilian(
-                    key, key.contains("@") ? key : null, key.contains("@") ? null : key, null);
+            Civilian civilian = civilianLookupService.findByIdentifier(key)
+                    .orElseGet(() -> civilianLookupService.findOrProvisionCivilian(
+                            key, key.contains("@") ? key : null, null, null));
 
             CivilianLocationPing ping = locationService.recordCivilianLocation(civilian, dto);
             return ResponseEntity.ok(Map.of(

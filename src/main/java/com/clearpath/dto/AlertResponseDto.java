@@ -20,7 +20,8 @@ public record AlertResponseDto(
         Instant createdAt,
         Instant expiresAt,
         long notifiedCount,
-        long acknowledgedCount
+        long acknowledgedCount,
+        long civilianNotifiedCount
 ) {
     public record SenderInfo(
             Long id,

@@ -5,7 +5,9 @@ import com.clearpath.dto.AlertResponseDto;
 import com.clearpath.dto.CreateAlertRequest;
 import com.clearpath.model.Officer;
 import com.clearpath.repository.OfficerRepository;
+import com.clearpath.security.CustomUserDetailsService;
 import com.clearpath.service.AlertService;
+import com.clearpath.service.CivilianLookupService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,10 +26,16 @@ public class AlertController {
 
     private final AlertService alertService;
     private final OfficerRepository officerRepository;
+    private final CivilianLookupService civilianLookupService;
 
-    public AlertController(AlertService alertService, OfficerRepository officerRepository) {
+    public AlertController(
+            AlertService alertService,
+            OfficerRepository officerRepository,
+            CivilianLookupService civilianLookupService
+    ) {
         this.alertService = alertService;
         this.officerRepository = officerRepository;
+        this.civilianLookupService = civilianLookupService;
     }
 
     @PostMapping({"", "/report"})
@@ -123,8 +131,16 @@ public class AlertController {
 
     @GetMapping({"", "/active"})
     public ResponseEntity<List<AlertResponseDto>> getActiveAlerts(@AuthenticationPrincipal UserDetails userDetails) {
+        if (userDetails == null) {
+            return ResponseEntity.ok(Collections.emptyList());
+        }
         if (!isPolice(userDetails)) {
-            // Civilian view: return active alerts or empty list
+            String username = userDetails.getUsername();
+            if (username != null && username.startsWith(CustomUserDetailsService.CIVILIAN_PREFIX)) {
+                return civilianLookupService.findByIdentifier(username)
+                        .map(c -> ResponseEntity.ok(alertService.getActiveAlertsForCivilian(c)))
+                        .orElseGet(() -> ResponseEntity.ok(Collections.emptyList()));
+            }
             return ResponseEntity.ok(Collections.emptyList());
         }
         Officer officer = getOfficer(userDetails);

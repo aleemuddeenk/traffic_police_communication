@@ -158,6 +158,15 @@ class SirenSynthesizer {
 
 window.ambulanceSiren = new SirenSynthesizer();
 
+// Unlock Web Audio API on first user tap/click so mobile browsers allow async siren alerts
+['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
+  document.addEventListener(evt, () => {
+    if (window.ambulanceSiren && !window.ambulanceSiren.isPlaying) {
+      window.ambulanceSiren.init();
+    }
+  }, { passive: true, once: true });
+});
+
 // Global utility stop functions accessible everywhere
 window.stopAmbulanceAlarm = function() {
   const wasPlaying = window.ambulanceSiren && (window.ambulanceSiren.isPlaying || window.ambulanceSiren.vibrateInterval !== null);

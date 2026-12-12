@@ -261,6 +261,50 @@ public class SupabaseAuthService {
         }
     }
 
+    /**
+     * Exchanges a Supabase refresh_token for a new access_token + refresh_token pair.
+     */
+    public Optional<SupabaseSessionResult> refreshCivilianSession(String refreshToken) {
+        if (!isPublicConfigured() || refreshToken == null || refreshToken.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            String body = objectMapper.writeValueAsString(Map.of("refresh_token", refreshToken.trim()));
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(supabaseUrl + "/auth/v1/token?grant_type=refresh_token"))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("apikey", publishableKey)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+
+            HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() < 200 || res.statusCode() >= 300) {
+                log.warn("[SUPABASE-AUTH] Refresh token failed (HTTP {}): {}", res.statusCode(), res.body());
+                return Optional.empty();
+            }
+
+            JsonNode json = objectMapper.readTree(res.body());
+            String accessToken = json.path("access_token").asText("");
+            String newRefresh = json.path("refresh_token").asText("");
+            String uid = json.path("user").path("id").asText("");
+            String email = json.path("user").path("email").asText("");
+
+            if (accessToken.isBlank() || uid.isBlank()) {
+                return Optional.empty();
+            }
+            return Optional.of(new SupabaseSessionResult(
+                    UUID.fromString(uid),
+                    accessToken,
+                    newRefresh.isBlank() ? refreshToken : newRefresh,
+                    email
+            ));
+        } catch (Exception ex) {
+            log.warn("[SUPABASE-AUTH] Refresh token error: {}", ex.getMessage());
+            return Optional.empty();
+        }
+    }
+
     private HttpResponse<String> sendSupabaseAdminRequest(String method, String path, Object payload) throws Exception {
         String body = objectMapper.writeValueAsString(payload);
         HttpRequest.Builder builder = HttpRequest.newBuilder()

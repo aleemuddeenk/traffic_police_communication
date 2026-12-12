@@ -145,4 +145,29 @@ public class CivilianAuthController {
 
         return ResponseEntity.ok(response);
     }
+
+    /**
+     * POST /api/auth/civilian/refresh
+     * Refreshes an expired Supabase Civilian access token using a refreshToken.
+     */
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refreshSession(@RequestBody Map<String, String> body) {
+        String refreshToken = body != null ? body.get("refreshToken") : null;
+        if (refreshToken == null || refreshToken.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "MISSING_REFRESH_TOKEN"));
+        }
+        Optional<SupabaseAuthService.SupabaseSessionResult> refreshed = supabaseAuthService.refreshCivilianSession(refreshToken);
+        if (refreshed.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "error", "REFRESH_FAILED",
+                    "message", "Session expired. Please sign in again."
+            ));
+        }
+        SupabaseAuthService.SupabaseSessionResult s = refreshed.get();
+        return ResponseEntity.ok(Map.of(
+                "token", s.accessToken(),
+                "refreshToken", s.refreshToken(),
+                "role", "CIVILIAN"
+        ));
+    }
 }

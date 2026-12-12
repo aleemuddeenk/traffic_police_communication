@@ -7,6 +7,7 @@ import com.clearpath.geo.RoadNetworkService;
 import com.clearpath.geo.SpatialMathService;
 import com.clearpath.model.AlertRecipient;
 import com.clearpath.model.AmbulanceAlert;
+import com.clearpath.model.Civilian;
 import com.clearpath.model.CivilianLocationPing;
 import com.clearpath.model.LocationPing;
 import com.clearpath.model.Officer;
@@ -187,12 +188,14 @@ public class AlertService {
             civilianCandidates = civilianLocationPingRepository.findAllActiveCivilians();
         }
 
+        int civNotifiedCount = 0;
         for (CivilianLocationPing civPing : civilianCandidates) {
             SpatialMathService.TargetCheckResult eval = spatialMathService.evaluateTarget(
                     request.latitude(), request.longitude(), headingDeg,
                     civPing.getLatitude(), civPing.getLongitude()
             );
             if (eval.isEligible()) {
+                civNotifiedCount++;
                 // Build a lightweight alert payload for the civilian
                 String approachingFrom = spatialMathService.degreesToCompass(headingDeg + 180);
                 long distMetres = Math.round(eval.distanceKm() * 1000);
@@ -218,6 +221,10 @@ public class AlertService {
                 messagingTemplate.convertAndSendToUser(civDestinationUser, "/queue/alerts", civPayload);
                 log.info("Civilian {} notified for alert #{}: {} approaching from {}, {} m",
                         civKey, savedAlert.getId(), sender.getOfficerId(), approachingFrom, distMetres);
+            } else {
+                log.info("Civilian {} excluded from alert #{}: {} (dist: {:.2f} km, bearing: {:.1f} deg, diff: {:.1f} deg)",
+                        civPing.getCivilian().getPrincipalKey(), savedAlert.getId(), eval.reason(),
+                        eval.distanceKm(), eval.bearingDeg(), eval.angularDiffDeg());
             }
         }
 
@@ -231,12 +238,13 @@ public class AlertService {
                 "headingDeg", headingDeg,
                 "compass", compassDirection,
                 "notifiedCount", qualifiedRecipients.size(),
+                "civiliansNotified", civNotifiedCount,
                 "notifiedOfficers", notifiedOfficerIds,
                 "connectingRoads", connectingRoads
         );
         auditService.logAction(savedAlert.getId(), "ALERT_TRIGGERED", sender.getOfficerId(), auditDetails);
 
-        return toSenderResponseDto(savedAlert, connectingRoads, qualifiedRecipients.size(), 0);
+        return toSenderResponseDto(savedAlert, connectingRoads, qualifiedRecipients.size(), 0, civNotifiedCount);
     }
 
     @Transactional
@@ -361,11 +369,62 @@ public class AlertService {
             if (alert.getSenderOfficer().getId().equals(officer.getId())) {
                 long notifiedCount = recipientRepository.countByAlert(alert);
                 long ackCount = recipientRepository.countByAlertAndStatus(alert, RecipientStatus.ACKNOWLEDGED);
-                result.add(toSenderResponseDto(alert, parseConnectingRoads(alert.getConnectingRoadsJson()), notifiedCount, ackCount));
+                result.add(toSenderResponseDto(alert, parseConnectingRoads(alert.getConnectingRoadsJson()), notifiedCount, ackCount, 0));
             } else {
                 // Check if recipient
                 Optional<AlertRecipient> recipOpt = recipientRepository.findByAlertAndOfficer(alert, officer);
                 recipOpt.ifPresent(r -> result.add(toRecipientResponseDto(alert, r, parseConnectingRoads(alert.getConnectingRoadsJson()))));
+            }
+        }
+        return result;
+    }
+
+    public List<AlertResponseDto> getActiveAlertsForCivilian(Civilian civilian) {
+        Optional<CivilianLocationPing> pingOpt = civilianLocationPingRepository.findByCivilian(civilian);
+        if (pingOpt.isEmpty() || !pingOpt.get().isActive()) {
+            return Collections.emptyList();
+        }
+        CivilianLocationPing civPing = pingOpt.get();
+        List<AmbulanceAlert> activeAlerts = alertRepository.findByStatusOrderByCreatedAtDesc(AlertStatus.ACTIVE);
+        List<AlertResponseDto> result = new ArrayList<>();
+
+        for (AmbulanceAlert alert : activeAlerts) {
+            SpatialMathService.TargetCheckResult eval = spatialMathService.evaluateTarget(
+                    alert.getLatitude(), alert.getLongitude(), alert.getHeadingDeg(),
+                    civPing.getLatitude(), civPing.getLongitude()
+            );
+            if (eval.isEligible()) {
+                Officer sender = alert.getSenderOfficer();
+                AlertResponseDto.SenderInfo senderInfo = new AlertResponseDto.SenderInfo(
+                        sender.getId(),
+                        sender.getOfficerId(),
+                        sender.getName(),
+                        sender.getRank(),
+                        sender.getBadgeNumber(),
+                        sender.getStation(),
+                        sender.getPhone(),
+                        sender.getPhotoUrl()
+                );
+                result.add(new AlertResponseDto(
+                        alert.getId(),
+                        senderInfo,
+                        alert.getRoadName(),
+                        alert.getLatitude(),
+                        alert.getLongitude(),
+                        alert.getHeadingDeg(),
+                        spatialMathService.degreesToCompass(alert.getHeadingDeg()),
+                        alert.getAmbulanceType(),
+                        alert.getAmbulancePlate(),
+                        alert.getStatus().name(),
+                        eval.distanceKm(),
+                        eval.bearingDeg(),
+                        parseConnectingRoads(alert.getConnectingRoadsJson()),
+                        alert.getCreatedAt(),
+                        alert.getExpiresAt(),
+                        0,
+                        0,
+                        1
+                ));
             }
         }
         return result;
@@ -382,11 +441,11 @@ public class AlertService {
         return alertRepository.findById(alertId).map(alert -> {
             long notified = recipientRepository.countByAlert(alert);
             long ack = recipientRepository.countByAlertAndStatus(alert, RecipientStatus.ACKNOWLEDGED);
-            return toSenderResponseDto(alert, parseConnectingRoads(alert.getConnectingRoadsJson()), notified, ack);
+            return toSenderResponseDto(alert, parseConnectingRoads(alert.getConnectingRoadsJson()), notified, ack, 0);
         });
     }
 
-    private AlertResponseDto toSenderResponseDto(AmbulanceAlert alert, List<String> connectingRoads, long notified, long ack) {
+    private AlertResponseDto toSenderResponseDto(AmbulanceAlert alert, List<String> connectingRoads, long notified, long ack, long civiliansNotified) {
         Officer sender = alert.getSenderOfficer();
         AlertResponseDto.SenderInfo senderInfo = new AlertResponseDto.SenderInfo(
                 sender.getId(),
@@ -416,7 +475,8 @@ public class AlertService {
                 alert.getCreatedAt(),
                 alert.getExpiresAt(),
                 notified,
-                ack
+                ack,
+                civiliansNotified
         );
     }
 
@@ -453,7 +513,8 @@ public class AlertService {
                 alert.getCreatedAt(),
                 alert.getExpiresAt(),
                 notified,
-                ack
+                ack,
+                0
         );
     }
 

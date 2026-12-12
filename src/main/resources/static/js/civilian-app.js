@@ -14,12 +14,17 @@ let civToken       = null;
 let civProfile     = null;
 let civStompClient = null;
 let civLocInterval = null;
+let civAlertPollInterval = null;
+let civWsReconnectTimer  = null;
+let civWsConnecting      = false;
+let civRefreshingPromise = null;
 let civAlertMap    = null;
 let civAmbMarker   = null;
 let civMeMarker    = null;
 let civMyLat       = null;
 let civMyLon       = null;
 let civActiveAlert = null;    // current alert payload
+let civDismissedAlertId = null;
 
 /* ──────────────────────────────────────────────────────────────
    SCREEN NAVIGATION  (global — called from onclick / police code)
@@ -201,8 +206,9 @@ function launchCivilianDash() {
   // Connect WebSocket
   connectCivilianWs();
 
-  // Start location sharing
+  // Start location sharing & active-alert REST polling fallback
   startCivilianLocation();
+  startCivilianAlertPolling();
 
   // Logout handlers
   const topLogout = document.getElementById('civLogoutBtn');
@@ -211,13 +217,14 @@ function launchCivilianDash() {
   if (bottomLogout) bottomLogout.onclick = civilianLogout;
   const centerLogout = document.getElementById('civCenterLogoutBtn');
   if (centerLogout) centerLogout.onclick = civilianLogout;
-  document.getElementById('civDismissAlertBtn').onclick = dismissCivAlert;
+  document.getElementById('civDismissAlertBtn').onclick = () => dismissCivAlert(true);
 
-  // Display user email or phone
-  const phone = (civProfile && (civProfile.email || civProfile.phoneNumber || civProfile.phone))
-    || localStorage.getItem('clearpath_civ_phone') || 'Active Civilian';
+  // Display user email or phone cleanly
+  const rawIdent = (civProfile && (civProfile.email || civProfile.phoneNumber || civProfile.phone))
+    || localStorage.getItem('clearpath_civ_phone') || '';
+  const cleanIdent = (rawIdent && String(rawIdent).trim() !== '.') ? String(rawIdent).trim() : 'Active Civilian';
   const phoneEl = document.getElementById('civUserPhoneDisplay');
-  if (phoneEl) phoneEl.textContent = phone;
+  if (phoneEl) phoneEl.textContent = cleanIdent;
 }
 
 function updateCivStatus(text, online) {
@@ -234,18 +241,64 @@ function updateCivStatus(text, online) {
   }
 }
 
+async function tryRefreshCivilianToken() {
+  const refreshToken = localStorage.getItem('clearpath_refresh_token');
+  if (!refreshToken) return false;
+  if (civRefreshingPromise) return civRefreshingPromise;
+
+  civRefreshingPromise = (async () => {
+    try {
+      const res = await fetch('/api/auth/civilian/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken })
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (data && data.token) {
+        civToken = data.token;
+        localStorage.setItem('clearpath_token', data.token);
+        if (data.refreshToken) {
+          localStorage.setItem('clearpath_refresh_token', data.refreshToken);
+        }
+        return true;
+      }
+      return false;
+    } catch (e) {
+      return false;
+    } finally {
+      civRefreshingPromise = null;
+    }
+  })();
+
+  return civRefreshingPromise;
+}
+
 /* ── WebSocket ──────────────────────────────────────────────── */
 function connectCivilianWs() {
-  if (!window.SockJS || !window.Stomp) return;
+  if (!window.SockJS || !window.Stomp || !civToken) return;
+  if (civWsConnecting) return;
 
+  if (civWsReconnectTimer) {
+    clearTimeout(civWsReconnectTimer);
+    civWsReconnectTimer = null;
+  }
+
+  if (civStompClient) {
+    try { civStompClient.disconnect(); } catch (e) {}
+    civStompClient = null;
+  }
+
+  civWsConnecting = true;
   const sockUrl = window.location.origin + '/ws';
   const sock    = new SockJS(sockUrl);
   civStompClient = Stomp.over(sock);
   civStompClient.debug = () => {};
 
   civStompClient.connect(
-    { Authorization: 'Bearer ' + civToken },
+    { Authorization: 'Bearer ' + civToken, token: civToken },
     () => {
+      civWsConnecting = false;
       updateCivStatus('Live', true);
       // Subscribe to civilian-specific alert queue
       civStompClient.subscribe('/user/queue/alerts', onCivilianAlert);
@@ -258,20 +311,67 @@ function connectCivilianWs() {
           }
         } catch (e) { /* ignore */ }
       });
+      // Immediately sync any active alert that fired while connecting
+      pollCivilianActiveAlerts();
     },
-    (err) => {
+    async () => {
+      civWsConnecting = false;
       updateCivStatus('Reconnecting…', false);
-      setTimeout(connectCivilianWs, 5000);
+      await tryRefreshCivilianToken();
+      pollCivilianActiveAlerts();
+      if (civToken && !civWsReconnectTimer) {
+        civWsReconnectTimer = setTimeout(connectCivilianWs, 5000);
+      }
     }
   );
+}
+
+function startCivilianAlertPolling() {
+  if (civAlertPollInterval) clearInterval(civAlertPollInterval);
+  pollCivilianActiveAlerts();
+  civAlertPollInterval = setInterval(pollCivilianActiveAlerts, 4000);
+}
+
+async function pollCivilianActiveAlerts() {
+  if (!civToken) return;
+  try {
+    let res = await fetch('/api/alerts/active', {
+      headers: { 'Authorization': 'Bearer ' + civToken }
+    });
+    if (res.status === 401) {
+      const refreshed = await tryRefreshCivilianToken();
+      if (refreshed) {
+        res = await fetch('/api/alerts/active', {
+          headers: { 'Authorization': 'Bearer ' + civToken }
+        });
+      } else {
+        showCivError('Session expired. Please sign in again.');
+        civilianLogout();
+        return;
+      }
+    }
+    if (!res.ok) return;
+    const alerts = await res.json();
+    if (Array.isArray(alerts) && alerts.length > 0) {
+      const topAlert = alerts[0];
+      if (!civDismissedAlertId || topAlert.alertId !== civDismissedAlertId) {
+        showCivAlert(topAlert);
+      }
+    } else {
+      civDismissedAlertId = null;
+      if (civActiveAlert) {
+        dismissCivAlert(false);
+      }
+    }
+  } catch (e) { /* ignore transient network error */ }
 }
 
 function onCivilianAlert(frame) {
   try {
     const payload = JSON.parse(frame.body);
-    if (payload.type === 'AMBULANCE_APPROACHING') {
+    if (payload.type === 'AMBULANCE_APPROACHING' || payload.status === 'ACTIVE' || payload.status === 'APPROACHING') {
       showCivAlert(payload);
-    } else if (payload.status === 'EXPIRED' || payload.status === 'PASSED') {
+    } else if (payload.status === 'EXPIRED' || payload.status === 'PASSED' || payload.type === 'ALERT_CLEARED') {
       dismissCivAlert();
     }
   } catch (e) { /* ignore */ }
@@ -279,6 +379,7 @@ function onCivilianAlert(frame) {
 
 /* ── Alert display ──────────────────────────────────────────── */
 function showCivAlert(payload) {
+  const isSameAlert = civActiveAlert && civActiveAlert.alertId && payload.alertId && civActiveAlert.alertId === payload.alertId;
   civActiveAlert = payload;
 
   // Switch panels
@@ -286,7 +387,7 @@ function showCivAlert(payload) {
   document.getElementById('civAlertState').style.display  = '';
 
   // Distance
-  const metres = payload.distance || Math.round((payload.distanceKm || 0) * 1000);
+  const metres = payload.distance != null ? payload.distance : Math.round((payload.distanceKm || 0) * 1000);
   document.getElementById('civDistanceNum').textContent =
     metres >= 1000 ? (metres / 1000).toFixed(1) + ' km' : metres + ' m';
 
@@ -297,23 +398,33 @@ function showCivAlert(payload) {
   }
 
   // Direction (from, not to)
-  const fromDir = payload.approachingFrom || oppositeDirection(payload.direction);
+  const travelDir = payload.direction || payload.compassDirection;
+  const fromDir = payload.approachingFrom || oppositeDirection(travelDir);
   document.getElementById('civAlertDirection').textContent = 'From ' + fromDir;
   document.getElementById('civAlertRoad').textContent = payload.roadName || '—';
   document.getElementById('civAlertStatus').textContent = 'Approaching';
 
   // Map
-  initCivAlertMap(payload.ambulanceLat, payload.ambulanceLon);
+  const ambLat = payload.ambulanceLat != null ? payload.ambulanceLat : payload.latitude;
+  const ambLon = payload.ambulanceLon != null ? payload.ambulanceLon : payload.longitude;
+  if (ambLat != null && ambLon != null) {
+    initCivAlertMap(ambLat, ambLon);
+  }
 
-  // Audio siren & continuous vibration
-  if (window.ambulanceSiren) window.ambulanceSiren.start();
-  else if (window.playSiren) window.playSiren();
-  else if (navigator.vibrate) {
-    try { navigator.vibrate([400, 200, 400, 200, 400]); } catch(e){}
+  // Audio siren & continuous vibration (don't restart on 4s distance refresh of same alert)
+  if (!isSameAlert) {
+    if (window.ambulanceSiren) window.ambulanceSiren.start();
+    else if (window.playSiren) window.playSiren();
+    else if (navigator.vibrate) {
+      try { navigator.vibrate([400, 200, 400, 200, 400]); } catch(e){}
+    }
   }
 }
 
-function dismissCivAlert() {
+function dismissCivAlert(userInitiated = false) {
+  if (userInitiated && civActiveAlert && civActiveAlert.alertId) {
+    civDismissedAlertId = civActiveAlert.alertId;
+  }
   civActiveAlert = null;
   const alertState = document.getElementById('civAlertState');
   if (alertState) alertState.style.display = 'none';
@@ -423,7 +534,7 @@ async function sendCivLocation(lat, lon, heading, speed) {
   if (!civToken) return;
   const payload = { latitude: lat, longitude: lon, heading: heading || 0, speed: speed || 0 };
   try {
-    const res = await fetch('/api/location/update', {
+    let res = await fetch('/api/location/update', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -431,8 +542,20 @@ async function sendCivLocation(lat, lon, heading, speed) {
       },
       body: JSON.stringify(payload)
     });
+    if (res.status === 401) {
+      const refreshed = await tryRefreshCivilianToken();
+      if (refreshed) {
+        res = await fetch('/api/location/update', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + civToken
+          },
+          body: JSON.stringify(payload)
+        });
+      }
+    }
     if (!res.ok) {
-      // Fallback endpoint
       await fetch('/api/civilian/location', {
         method: 'POST',
         headers: {
@@ -441,6 +564,8 @@ async function sendCivLocation(lat, lon, heading, speed) {
         },
         body: JSON.stringify(payload)
       });
+    } else if (!civActiveAlert) {
+      pollCivilianActiveAlerts();
     }
   } catch (e) { /* silent — will retry */ }
 }
@@ -451,6 +576,9 @@ function stopCivilianLocation() {
     window._civWatchId = null;
   }
   if (civLocInterval) { clearInterval(civLocInterval); civLocInterval = null; }
+  if (civAlertPollInterval) { clearInterval(civAlertPollInterval); civAlertPollInterval = null; }
+  if (civWsReconnectTimer) { clearTimeout(civWsReconnectTimer); civWsReconnectTimer = null; }
+  civWsConnecting = false;
 
   // Mark inactive on server
   if (civToken) {
@@ -477,8 +605,8 @@ function civilianLogout() {
   localStorage.removeItem('clearpath_refresh_token');
   localStorage.removeItem('clearpath_civ_profile');
   localStorage.removeItem('clearpath_civ_phone');
-  civToken = civProfile = civStompClient = civActiveAlert = null;
-  dismissCivAlert();
+  civToken = civProfile = civStompClient = civActiveAlert = civDismissedAlertId = null;
+  dismissCivAlert(false);
   showRoleChooser();
 }
 

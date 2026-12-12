@@ -2,10 +2,12 @@ package com.clearpath;
 
 import com.clearpath.dto.CreateAlertRequest;
 import com.clearpath.dto.LocationPingDto;
+import com.clearpath.model.Civilian;
 import com.clearpath.model.Officer;
 import com.clearpath.model.enums.DutyStatus;
 import com.clearpath.repository.OfficerRepository;
 import com.clearpath.service.AlertService;
+import com.clearpath.service.CivilianLookupService;
 import com.clearpath.service.DutyService;
 import com.clearpath.service.LocationService;
 import org.junit.jupiter.api.DisplayName;
@@ -29,6 +31,9 @@ class ClearPathApplicationTests {
 
     @Autowired
     private AlertService alertService;
+
+    @Autowired
+    private CivilianLookupService civilianLookupService;
 
     @Test
     @DisplayName("Context loads and verified sample officers are seeded")
@@ -92,5 +97,34 @@ class ClearPathApplicationTests {
 
         var behindAlerts = alertService.getActiveAlertsForOfficer(behindOfficer);
         assertTrue(behindAlerts.isEmpty(), "Behind officer must NOT receive or see the alert");
+    }
+
+    @Test
+    @DisplayName("Civilian ahead within 5 km receives count and active-alert REST fallback")
+    void testCivilianReceivesActiveAlertFallbackWithin5Km() {
+        Officer sender = officerRepository.findByOfficerId("POLICE-101").orElseThrow();
+        dutyService.startDuty(sender);
+        locationService.recordLocation(sender, new LocationPingDto(13.0896, 80.0058, 0.0, 0.0));
+
+        Civilian civAhead = civilianLookupService.findOrProvisionCivilian(
+                "civ-test@example.com", "civ-test@example.com", null, null);
+        // 13.0850, 80.0180 is ~1.42 km ESE (inside SE +/- 60 deg forward cone)
+        locationService.recordCivilianLocation(civAhead, new LocationPingDto(13.0850, 80.0180, 0.0, 0.0));
+
+        CreateAlertRequest request = new CreateAlertRequest(
+                13.0896,
+                80.0058,
+                null,
+                "SE",
+                "Emergency Ambulance",
+                null
+        );
+
+        var response = alertService.triggerAlert(sender, request);
+        assertTrue(response.civilianNotifiedCount() >= 1, "At least 1 civilian ahead should be counted");
+
+        var civAlerts = alertService.getActiveAlertsForCivilian(civAhead);
+        assertFalse(civAlerts.isEmpty(), "Civilian active-alert fallback should return the approaching ambulance");
+        assertEquals("SE", civAlerts.get(0).compassDirection());
     }
 }
