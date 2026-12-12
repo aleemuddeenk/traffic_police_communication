@@ -61,7 +61,7 @@ public class CivilianAuthController {
 
         String targetIdentifier = !email.isBlank() ? email : phone;
         String otp = otpService.sendOtp(targetIdentifier);
-        boolean sentViaResend = !email.isBlank() && emailService.isConfigured();
+        boolean sentViaResend = email.contains("@") && emailService.isConfigured();
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("target", targetIdentifier);

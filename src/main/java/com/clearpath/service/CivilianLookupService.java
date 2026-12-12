@@ -39,13 +39,21 @@ public class CivilianLookupService {
             // Not a UUID
         }
 
-        // 2. Check Email
-        if (key.contains("@")) {
-            Optional<Civilian> byEmail = civilianRepository.findByEmailIgnoreCase(key.trim().toLowerCase());
-            if (byEmail.isPresent()) return byEmail;
+        // 2. Check Email / Raw identifier (handles emails and custom identifiers like "." or "nn")
+        String trimmedLower = key.trim().toLowerCase();
+        Optional<Civilian> byEmail = civilianRepository.findByEmailIgnoreCase(trimmedLower);
+        if (byEmail.isPresent()) return byEmail;
+
+        // 3. Check synthetic "civ-<id>" principal key
+        if (trimmedLower.startsWith("civ-")) {
+            try {
+                long civId = Long.parseLong(trimmedLower.substring(4));
+                Optional<Civilian> byId = civilianRepository.findById(civId);
+                if (byId.isPresent()) return byId;
+            } catch (NumberFormatException ignored) {}
         }
 
-        // 3. Check Phone
+        // 4. Check Phone
         String normPhone = normalisePhone(key);
         if (!normPhone.isBlank()) {
             return civilianRepository.findByPhoneNumber(normPhone);
