@@ -1,8 +1,11 @@
 package com.clearpath;
 
 import com.clearpath.config.DatabaseUrlEnvironmentPostProcessor;
+import com.clearpath.repository.EmailNotificationLogRepository;
+import com.clearpath.service.ResendEmailServiceImpl;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,7 +18,10 @@ import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,6 +39,9 @@ class ResendAndSupabaseAuthTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private EmailNotificationLogRepository emailNotificationLogRepository;
 
     @Test
     @DisplayName("GET /api/auth/config exposes public Supabase project settings without secret keys")
@@ -183,5 +192,39 @@ class ResendAndSupabaseAuthTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + email + "\",\"password\":\"newpass99\"}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Free Gmail Apps Script webhook sends OTP email over HTTPS without a custom domain")
+    void testGmailAppsScriptWebhookDelivery() throws Exception {
+        AtomicReference<String> receivedBody = new AtomicReference<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/exec", exchange -> {
+            byte[] bytes = exchange.getRequestBody().readAllBytes();
+            receivedBody.set(new String(bytes, StandardCharsets.UTF_8));
+            byte[] resp = "{\"status\":\"success\",\"messageId\":\"test-1\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, resp.length);
+            exchange.getResponseBody().write(resp);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/exec";
+            ResendEmailServiceImpl emailService = new ResendEmailServiceImpl(
+                    "", "", url, "my-secret", emailNotificationLogRepository, objectMapper);
+
+            assertTrue(emailService.isConfigured());
+            var result = emailService.sendOtpEmail("friend@gmail.com", "482910");
+            assertTrue(result.sent(), "Webhook delivery should succeed");
+            assertEquals("GMAIL_WEBHOOK", result.provider());
+
+            JsonNode sentJson = objectMapper.readTree(receivedBody.get());
+            assertEquals("my-secret", sentJson.get("secret").asText());
+            assertEquals("friend@gmail.com", sentJson.get("to").asText());
+            assertTrue(sentJson.get("subject").asText().contains("482910"));
+        } finally {
+            server.stop(0);
+        }
     }
 }

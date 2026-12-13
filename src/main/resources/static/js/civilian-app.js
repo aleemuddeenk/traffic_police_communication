@@ -261,8 +261,8 @@ document.getElementById('civSignupSendOtpBtn')?.addEventListener('click', async 
     document.getElementById('civSignupEmailDisplay').textContent = data.target || email;
     const noticeEl = document.getElementById('civSignupOtpSentNotice');
     if (noticeEl) {
-      noticeEl.innerHTML = data.deliveryChannel === 'RESEND_EMAIL'
-        ? 'Verification code emailed via <strong>Resend</strong> to <strong>' + (data.target || email) + '</strong>'
+      noticeEl.innerHTML = (data.deliveryChannel === 'RESEND_EMAIL' || data.deliveryChannel === 'EMAIL')
+        ? 'Verification code sent to <strong>' + (data.target || email) + '</strong>. Check your inbox.'
         : (data.message || ('Code ready for <strong>' + (data.target || email) + '</strong>'));
     }
 
@@ -352,8 +352,8 @@ document.getElementById('civForgotSendBtn')?.addEventListener('click', async () 
     document.getElementById('civForgotEmailDisplay').textContent = data.target || email;
     const noticeEl = document.getElementById('civForgotOtpSentNotice');
     if (noticeEl) {
-      noticeEl.innerHTML = data.deliveryChannel === 'RESEND_EMAIL'
-        ? 'Reset code emailed via <strong>Resend</strong> to <strong>' + (data.target || email) + '</strong>'
+      noticeEl.innerHTML = (data.deliveryChannel === 'RESEND_EMAIL' || data.deliveryChannel === 'EMAIL')
+        ? 'Reset code sent to <strong>' + (data.target || email) + '</strong>. Check your inbox.'
         : (data.message || ('Reset code ready for <strong>' + (data.target || email) + '</strong>'));
     }
 
@@ -446,8 +446,8 @@ document.getElementById('civSendOtpBtn')?.addEventListener('click', async () => 
     const targetDisplay = data.target || email || phone;
     document.getElementById('civOtpPhoneDisplay').textContent = targetDisplay;
     const noticeEl = document.getElementById('civOtpSentNotice');
-    if (noticeEl && data.deliveryChannel === 'RESEND_EMAIL') {
-      noticeEl.innerHTML = 'Verification code emailed via <strong>Resend</strong> to <strong>' + targetDisplay + '</strong>';
+    if (noticeEl && (data.deliveryChannel === 'RESEND_EMAIL' || data.deliveryChannel === 'EMAIL')) {
+      noticeEl.innerHTML = 'Verification code sent to <strong>' + targetDisplay + '</strong>. Check your inbox.';
     }
     document.getElementById('civPhoneStep').style.display = 'none';
     document.getElementById('civOtpStep').style.display = '';

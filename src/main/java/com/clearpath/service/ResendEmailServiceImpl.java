@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -14,12 +15,15 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Resend (https://resend.com) transactional email integration using Java HttpClient.
- * Falls back gracefully to audit-logged demo mode when RESEND_API_KEY is not configured.
+ * Multi-provider transactional email service supporting:
+ * 1) Free Google Apps Script Gmail Webhook over HTTPS (no custom domain or paid plan needed)
+ * 2) Resend (https://api.resend.com) REST API
+ * 3) Graceful mock audit mode when neither provider is configured.
  */
 @Service
 public class ResendEmailServiceImpl implements EmailService {
@@ -29,13 +33,27 @@ public class ResendEmailServiceImpl implements EmailService {
 
     private final String apiKey;
     private final String fromEmail;
+    private final String webhookUrl;
+    private final String webhookSecret;
     private final EmailNotificationLogRepository logRepository;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
     public ResendEmailServiceImpl(
+            String apiKey,
+            String fromEmail,
+            EmailNotificationLogRepository logRepository,
+            ObjectMapper objectMapper
+    ) {
+        this(apiKey, fromEmail, "", "", logRepository, objectMapper);
+    }
+
+    @Autowired
+    public ResendEmailServiceImpl(
             @Value("${clearpath.resend.api-key:}") String apiKey,
             @Value("${clearpath.resend.from-email:ClearPath Alerts <onboarding@resend.dev>}") String fromEmail,
+            @Value("${clearpath.email.webhook-url:}") String webhookUrl,
+            @Value("${clearpath.email.webhook-secret:}") String webhookSecret,
             EmailNotificationLogRepository logRepository,
             ObjectMapper objectMapper
     ) {
@@ -43,16 +61,19 @@ public class ResendEmailServiceImpl implements EmailService {
         this.fromEmail = fromEmail != null && !fromEmail.isBlank()
                 ? fromEmail.trim()
                 : "ClearPath Alerts <onboarding@resend.dev>";
+        this.webhookUrl = webhookUrl != null ? webhookUrl.trim() : "";
+        this.webhookSecret = webhookSecret != null ? webhookSecret.trim() : "";
         this.logRepository = logRepository;
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .connectTimeout(Duration.ofSeconds(12))
                 .build();
     }
 
     @Override
     public boolean isConfigured() {
-        return !apiKey.isBlank();
+        return !webhookUrl.isBlank() || !apiKey.isBlank();
     }
 
     @Override
@@ -72,18 +93,95 @@ public class ResendEmailServiceImpl implements EmailService {
     @Override
     public EmailSendResult sendEmail(String toEmail, String subject, String htmlBody, String emailType) {
         if (toEmail == null || toEmail.isBlank()) {
-            return new EmailSendResult(false, "RESEND", null, "Recipient email is empty");
+            return new EmailSendResult(false, "EMAIL", null, "Recipient email is empty");
         }
 
         String normalizedEmail = toEmail.trim().toLowerCase();
 
         if (!isConfigured()) {
-            log.info("[RESEND-MOCK] API key not configured. Email '{}' to {} skipped (Type: {})",
+            log.info("[EMAIL-MOCK] No email provider configured. Email '{}' to {} skipped (Type: {})",
                     subject, normalizedEmail, emailType);
-            saveLog(normalizedEmail, emailType, "MOCKED", null, "RESEND_API_KEY not configured");
-            return new EmailSendResult(false, "MOCK_DEMO", null, "RESEND_API_KEY not configured");
+            saveLog(normalizedEmail, emailType, "MOCK_DEMO", "MOCKED", null, "No email provider configured");
+            return new EmailSendResult(false, "MOCK_DEMO", null, "No email provider configured");
         }
 
+        // 1. Prefer free Google Apps Script Gmail Webhook if configured (works over HTTPS port 443 with no domain)
+        EmailSendResult webhookResult = null;
+        if (!webhookUrl.isBlank()) {
+            webhookResult = sendViaWebhook(normalizedEmail, subject, htmlBody, emailType);
+            if (webhookResult.sent() || apiKey.isBlank()) {
+                return webhookResult;
+            }
+            log.warn("[EMAIL] Gmail webhook failed ({}); trying Resend fallback...", webhookResult.error());
+        }
+
+        // 2. Resend REST API
+        return sendViaResend(normalizedEmail, subject, htmlBody, emailType);
+    }
+
+    private EmailSendResult sendViaWebhook(String normalizedEmail, String subject, String htmlBody, String emailType) {
+        try {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            if (!webhookSecret.isBlank()) {
+                payload.put("secret", webhookSecret);
+            }
+            payload.put("to", normalizedEmail);
+            payload.put("email", normalizedEmail);
+            payload.put("subject", subject);
+            payload.put("htmlBody", htmlBody);
+            payload.put("message", htmlBody.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim());
+            payload.put("type", emailType);
+
+            String payloadJson = objectMapper.writeValueAsString(payload);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(webhookUrl))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payloadJson))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            String respBody = response.body() != null ? response.body() : "";
+
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                try {
+                    JsonNode root = objectMapper.readTree(respBody);
+                    if ("error".equalsIgnoreCase(root.path("status").asText(""))) {
+                        String errMsg = root.path("message").asText("Webhook returned error");
+                        log.error("[GMAIL-WEBHOOK] Rejected for {}: {}", normalizedEmail, errMsg);
+                        saveLog(normalizedEmail, emailType, "GMAIL_WEBHOOK", "FAILED", null, errMsg);
+                        return new EmailSendResult(false, "GMAIL_WEBHOOK", null, errMsg);
+                    }
+                    String msgId = root.path("messageId").asText("apps-script");
+                    log.info("[GMAIL-WEBHOOK] Email sent to {} (type={})", normalizedEmail, emailType);
+                    saveLog(normalizedEmail, emailType, "GMAIL_WEBHOOK", "SENT", msgId, null);
+                    return new EmailSendResult(true, "GMAIL_WEBHOOK", msgId, null);
+                } catch (Exception jsonIgnored) {
+                    // Apps Script may occasionally return non-JSON 200 OK
+                    if (respBody.toLowerCase().contains("error") && !respBody.toLowerCase().contains("success")) {
+                        String errMsg = truncate(respBody, 250);
+                        saveLog(normalizedEmail, emailType, "GMAIL_WEBHOOK", "FAILED", null, errMsg);
+                        return new EmailSendResult(false, "GMAIL_WEBHOOK", null, errMsg);
+                    }
+                    log.info("[GMAIL-WEBHOOK] Email sent to {} (type={})", normalizedEmail, emailType);
+                    saveLog(normalizedEmail, emailType, "GMAIL_WEBHOOK", "SENT", "apps-script", null);
+                    return new EmailSendResult(true, "GMAIL_WEBHOOK", "apps-script", null);
+                }
+            }
+
+            String errMsg = "HTTP " + response.statusCode() + ": " + truncate(respBody, 300);
+            log.error("[GMAIL-WEBHOOK] Failed for {}: {}", normalizedEmail, errMsg);
+            saveLog(normalizedEmail, emailType, "GMAIL_WEBHOOK", "FAILED", null, errMsg);
+            return new EmailSendResult(false, "GMAIL_WEBHOOK", null, errMsg);
+        } catch (Exception ex) {
+            String errMsg = truncate(ex.getMessage(), 300);
+            log.error("[GMAIL-WEBHOOK] Exception for {}: {}", normalizedEmail, errMsg);
+            saveLog(normalizedEmail, emailType, "GMAIL_WEBHOOK", "FAILED", null, errMsg);
+            return new EmailSendResult(false, "GMAIL_WEBHOOK", null, errMsg);
+        }
+    }
+
+    private EmailSendResult sendViaResend(String normalizedEmail, String subject, String htmlBody, String emailType) {
         try {
             String payloadJson = objectMapper.writeValueAsString(Map.of(
                     "from", fromEmail,
@@ -106,25 +204,25 @@ public class ResendEmailServiceImpl implements EmailService {
                 JsonNode root = objectMapper.readTree(response.body());
                 String messageId = root.has("id") ? root.get("id").asText() : null;
                 log.info("[RESEND] Email sent to {} (type={}, id={})", normalizedEmail, emailType, messageId);
-                saveLog(normalizedEmail, emailType, "SENT", messageId, null);
+                saveLog(normalizedEmail, emailType, "RESEND", "SENT", messageId, null);
                 return new EmailSendResult(true, "RESEND", messageId, null);
             } else {
                 String errMsg = "HTTP " + response.statusCode() + ": " + truncate(response.body(), 350);
                 log.error("[RESEND] Failed to send email to {}: {}", normalizedEmail, errMsg);
-                saveLog(normalizedEmail, emailType, "FAILED", null, errMsg);
+                saveLog(normalizedEmail, emailType, "RESEND", "FAILED", null, errMsg);
                 return new EmailSendResult(false, "RESEND", null, errMsg);
             }
         } catch (Exception ex) {
             String errMsg = truncate(ex.getMessage(), 350);
             log.error("[RESEND] Exception sending email to {}: {}", normalizedEmail, errMsg);
-            saveLog(normalizedEmail, emailType, "FAILED", null, errMsg);
+            saveLog(normalizedEmail, emailType, "RESEND", "FAILED", null, errMsg);
             return new EmailSendResult(false, "RESEND", null, errMsg);
         }
     }
 
-    private void saveLog(String recipient, String type, String status, String messageId, String error) {
+    private void saveLog(String recipient, String type, String provider, String status, String messageId, String error) {
         try {
-            logRepository.save(new EmailNotificationLog(recipient, type, "RESEND", status, messageId, error));
+            logRepository.save(new EmailNotificationLog(recipient, type, provider, status, messageId, error));
         } catch (Exception e) {
             log.debug("Could not persist EmailNotificationLog: {}", e.getMessage());
         }

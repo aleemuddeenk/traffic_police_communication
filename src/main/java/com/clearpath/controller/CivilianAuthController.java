@@ -314,9 +314,13 @@ public class CivilianAuthController {
     ) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("target", targetIdentifier);
-        body.put("deliveryChannel", dispatch.emailSent() ? "RESEND_EMAIL" : "MOCK_DEMO");
-        if (dispatch.emailSent()) {
-            body.put("message", label + " sent via Resend to " + targetIdentifier + ". Check your inbox.");
+        boolean sent = dispatch.emailSent();
+        body.put("deliveryChannel", sent
+                ? ("RESEND".equals(dispatch.provider()) ? "RESEND_EMAIL" : "EMAIL")
+                : "MOCK_DEMO");
+        if (sent) {
+            String via = "RESEND".equals(dispatch.provider()) ? " via Resend" : " via email";
+            body.put("message", label + " sent" + via + " to " + targetIdentifier + ". Check your inbox.");
             return ResponseEntity.ok(body);
         }
 
