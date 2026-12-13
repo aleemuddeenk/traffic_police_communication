@@ -847,7 +847,14 @@ function stopLocationWatchSafely() {
 }
 
 async function handleEndDuty() {
-  if (!confirm('End current traffic duty shift and stop live location sharing?')) return;
+  const confirmed = await showCustomConfirm({
+    title: 'End Duty Shift?',
+    message: 'Stop live GPS location sharing and end your current traffic duty shift?',
+    confirmText: 'End Duty',
+    cancelText: 'Stay on Duty',
+    tone: 'danger'
+  });
+  if (!confirmed) return;
 
   stopAlarmImmediately();
   AppState.isOnDuty = false;
@@ -1077,7 +1084,7 @@ function subscribeToAlertUpdates(alertId) {
         AppState.map.removeLayer(AppState.ambulanceMarker);
         AppState.ambulanceMarker = null;
       }
-      alert('Ambulance alert cleared. Traffic flow normal.');
+      showToast('Ambulance alert cleared. Traffic flow normal.');
     } else {
       const el = document.getElementById('senderAckCounter');
       if (el) el.textContent = `${data.acknowledgedCount} / ${data.notifiedCount} acked`;
@@ -1131,7 +1138,11 @@ async function handleTriggerAlert() {
 
     const data = await res.json();
     if (!res.ok) {
-      alert(data.message || 'Trigger rejected.');
+      await showCustomAlert({
+        title: 'Unable to Dispatch',
+        message: data.message || 'Trigger rejected.',
+        tone: 'danger'
+      });
       return;
     }
 
@@ -1172,9 +1183,17 @@ async function handleTriggerAlert() {
     // Count-up animation for notified count
     animateCountUp(officerCount);
 
-    alert(`Alert dispatched. ${summaryText} within 5 km ahead.`);
+    await showCustomAlert({
+      title: 'Alert Dispatched',
+      message: `${summaryText} within 5 km ahead.`,
+      tone: 'success'
+    });
   } catch (err) {
-    alert('Failed to trigger alert. Check connection.');
+    await showCustomAlert({
+      title: 'Connection Error',
+      message: 'Failed to trigger alert. Check your internet connection.',
+      tone: 'danger'
+    });
   }
 }
 
@@ -1338,6 +1357,65 @@ async function handleDismissAlert() {
   }
 }
 
+function showCustomDialog({ title, message, confirmText = 'OK', cancelText = 'Cancel', tone = 'blue', showCancel = true }) {
+  return new Promise(resolve => {
+    const overlay    = document.getElementById('cpDialogOverlay');
+    const iconEl     = document.getElementById('cpDialogIcon');
+    const titleEl    = document.getElementById('cpDialogTitle');
+    const msgEl      = document.getElementById('cpDialogMessage');
+    const actionsEl  = document.getElementById('cpDialogActions');
+    const cancelBtn  = document.getElementById('cpDialogCancelBtn');
+    const confirmBtn = document.getElementById('cpDialogConfirmBtn');
+
+    if (!overlay || !confirmBtn) {
+      resolve(true);
+      return;
+    }
+
+    titleEl.textContent = title || 'ClearPath';
+    msgEl.textContent = message || '';
+    confirmBtn.textContent = confirmText;
+    cancelBtn.textContent = cancelText;
+
+    iconEl.className = `cp-dialog-icon cp-dialog-icon-${tone === 'danger' ? 'danger' : tone === 'success' ? 'success' : 'blue'}`;
+    if (tone === 'success') {
+      iconEl.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+    } else if (tone === 'danger') {
+      iconEl.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+    } else {
+      iconEl.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;
+    }
+
+    confirmBtn.className = `cp-dialog-btn ${tone === 'danger' ? 'cp-dialog-btn-danger' : 'cp-dialog-btn-primary'}`;
+    cancelBtn.style.display = showCancel ? '' : 'none';
+    actionsEl.classList.toggle('single-action', !showCancel);
+
+    const cleanup = (result) => {
+      overlay.classList.remove('active');
+      confirmBtn.onclick = null;
+      cancelBtn.onclick = null;
+      overlay.onclick = null;
+      resolve(result);
+    };
+
+    confirmBtn.onclick = () => cleanup(true);
+    cancelBtn.onclick  = () => cleanup(false);
+    overlay.onclick    = (e) => { if (e.target === overlay && showCancel) cleanup(false); };
+    overlay.classList.add('active');
+  });
+}
+
+function showCustomConfirm(opts) {
+  return showCustomDialog({ ...opts, showCancel: true });
+}
+
+function showCustomAlert(opts) {
+  return showCustomDialog({ confirmText: 'OK', ...opts, showCancel: false });
+}
+
+window.showCustomConfirm = showCustomConfirm;
+window.showCustomAlert = showCustomAlert;
+
 function showToast(msg) {
   let toast = document.getElementById('appToastNotice');
   if (!toast) {
@@ -1368,9 +1446,13 @@ async function handleAmbulancePassed() {
       AppState.map.removeLayer(AppState.ambulanceMarker);
       AppState.ambulanceMarker = null;
     }
-    alert('Ambulance marked as passed. Route cleared.');
+    showToast('Ambulance marked as passed. Route cleared.');
   } catch (e) {
-    alert('Failed to update status.');
+    await showCustomAlert({
+      title: 'Update Failed',
+      message: 'Failed to update status. Please try again.',
+      tone: 'danger'
+    });
   }
 }
 
