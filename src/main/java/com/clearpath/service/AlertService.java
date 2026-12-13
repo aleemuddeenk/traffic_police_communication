@@ -108,8 +108,8 @@ public class AlertService {
             log.error("Failed to serialize connecting roads", e);
         }
 
-        // Create alert entity (active for 8 minutes)
-        Instant expiresAt = Instant.now().plusSeconds(480);
+        // Create alert entity (active for 3 minutes)
+        Instant expiresAt = Instant.now().plusSeconds(180);
         AmbulanceAlert alert = new AmbulanceAlert(
                 sender,
                 request.latitude(),
@@ -127,14 +127,9 @@ public class AlertService {
         SpatialMathService.BoundingBox bbox = spatialMathService.calculateBoundingBox(
                 request.latitude(), request.longitude(), 5.5);
 
-        Instant recentThreshold = Instant.now().minusSeconds(1800); // 30 minutes
+        Instant recentThreshold = Instant.now().minusSeconds(90); // active pings heartbeat every 5-6s
         List<LocationPing> candidates = locationPingRepository.findOnDutyCandidatesInBoundingBox(
                 sender.getId(), bbox.minLat(), bbox.maxLat(), bbox.minLon(), bbox.maxLon(), recentThreshold);
-
-        // Fallback: If bounding box query returned none, check all active officers in system (e.g. for demo/tests)
-        if (candidates.isEmpty()) {
-            candidates = locationPingRepository.findAllOnDutyOfficersExceptSender(sender.getId());
-        }
 
         List<AlertRecipient> qualifiedRecipients = new ArrayList<>();
 
@@ -180,13 +175,10 @@ public class AlertService {
         }
 
         // --- Notify eligible CIVILIANS ---
-        Instant civilianThreshold = Instant.now().minusSeconds(1800);
+        Instant civilianThreshold = Instant.now().minusSeconds(90);
         List<CivilianLocationPing> civilianCandidates = civilianLocationPingRepository
                 .findActiveCiviliansInBoundingBox(
                         bbox.minLat(), bbox.maxLat(), bbox.minLon(), bbox.maxLon(), civilianThreshold);
-        if (civilianCandidates.isEmpty()) {
-            civilianCandidates = civilianLocationPingRepository.findAllActiveCivilians();
-        }
 
         int civNotifiedCount = 0;
         for (CivilianLocationPing civPing : civilianCandidates) {
@@ -385,10 +377,24 @@ public class AlertService {
             return Collections.emptyList();
         }
         CivilianLocationPing civPing = pingOpt.get();
+        // Ignore stale location pings older than 90 seconds
+        if (civPing.getUpdatedAt() != null && civPing.getUpdatedAt().isBefore(Instant.now().minusSeconds(90))) {
+            return Collections.emptyList();
+        }
+
+        Instant loginCutoff = civilian.getLastLoginAt();
+        Instant maxAgeCutoff = Instant.now().minusSeconds(180);
         List<AmbulanceAlert> activeAlerts = alertRepository.findByStatusOrderByCreatedAtDesc(AlertStatus.ACTIVE);
         List<AlertResponseDto> result = new ArrayList<>();
 
         for (AmbulanceAlert alert : activeAlerts) {
+            // Never notify a newly logged-in civilian about alerts triggered BEFORE they logged in
+            if (loginCutoff != null && alert.getCreatedAt() != null && alert.getCreatedAt().isBefore(loginCutoff)) {
+                continue;
+            }
+            if (alert.getCreatedAt() != null && alert.getCreatedAt().isBefore(maxAgeCutoff)) {
+                continue;
+            }
             SpatialMathService.TargetCheckResult eval = spatialMathService.evaluateTarget(
                     alert.getLatitude(), alert.getLongitude(), alert.getHeadingDeg(),
                     civPing.getLatitude(), civPing.getLongitude()

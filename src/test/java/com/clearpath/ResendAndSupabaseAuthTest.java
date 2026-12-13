@@ -18,7 +18,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.*;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -130,5 +130,58 @@ class ResendAndSupabaseAuthTest {
         );
         assertEquals("postgres.voatwdmeggmgdmfzxlll", env.getProperty("spring.datasource.username"));
         assertEquals("p@ss#123", env.getProperty("spring.datasource.password"));
+    }
+
+    @Test
+    @DisplayName("Civilian Sign Up, Password Sign In, and Forgot/Reset Password work end-to-end")
+    void testCivilianSignupLoginAndPasswordReset() throws Exception {
+        String email = "signup.user@example.com";
+
+        // 1. Send OTP for Sign Up
+        mockMvc.perform(post("/api/auth/civilian/send-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\"}"))
+                .andExpect(status().isOk());
+
+        // 2. Sign up with name + email + password + mock OTP
+        mockMvc.perform(post("/api/auth/civilian/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Karthik Raja\",\"email\":\"" + email + "\",\"phoneNumber\":\"9876543210\",\"password\":\"pass1234\",\"otp\":\"123456\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token", not(emptyOrNullString())))
+                .andExpect(jsonPath("$.profile.displayName").value("Karthik Raja"));
+
+        // 3. Log in again using just email + password
+        mockMvc.perform(post("/api/auth/civilian/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"pass1234\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token", not(emptyOrNullString())))
+                .andExpect(jsonPath("$.profile.email").value(email));
+
+        // 4. Wrong password is rejected with 401
+        mockMvc.perform(post("/api/auth/civilian/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"wrongpass\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // 5. Forgot password + Reset password
+        mockMvc.perform(post("/api/auth/civilian/forgot-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.target").value(email));
+
+        mockMvc.perform(post("/api/auth/civilian/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"otp\":\"123456\",\"newPassword\":\"newpass99\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token", not(emptyOrNullString())));
+
+        // 6. Log in with new password succeeds
+        mockMvc.perform(post("/api/auth/civilian/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"newpass99\"}"))
+                .andExpect(status().isOk());
     }
 }

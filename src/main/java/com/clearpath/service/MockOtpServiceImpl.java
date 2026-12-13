@@ -41,6 +41,11 @@ public class MockOtpServiceImpl implements OtpService {
 
     @Override
     public String sendOtp(String identifier) {
+        return sendOtpWithStatus(identifier, "LOGIN").otp();
+    }
+
+    @Override
+    public OtpDispatchResult sendOtpWithStatus(String identifier, String purpose) {
         String normalised = normalise(identifier);
         boolean isEmail = normalised.contains("@");
 
@@ -54,14 +59,16 @@ public class MockOtpServiceImpl implements OtpService {
         store.put(normalised, entry);
 
         if (isEmail) {
-            EmailService.EmailSendResult result = emailService.sendOtpEmail(normalised, otp);
-            log.info("[OTP-EMAIL] Target {} dispatched via {} (sent={})",
-                    normalised, result.provider(), result.sent());
+            EmailService.EmailSendResult result = "RESET".equalsIgnoreCase(purpose)
+                    ? emailService.sendPasswordResetEmail(normalised, otp)
+                    : emailService.sendOtpEmail(normalised, otp);
+            log.info("[OTP-EMAIL] Target {} (purpose={}) dispatched via {} (sent={})",
+                    normalised, purpose, result.provider(), result.sent());
+            return new OtpDispatchResult(otp, result.sent(), result.provider(), result.error());
         } else {
             log.info("[SMS-GATEWAY-MOCK] Dispatching OTP to {}: Code is {}", normalised, otp);
+            return new OtpDispatchResult(otp, false, "MOCK_DEMO", null);
         }
-
-        return otp;
     }
 
     @Override
@@ -121,6 +128,7 @@ public class MockOtpServiceImpl implements OtpService {
         if (trimmed.contains("@")) {
             return trimmed.toLowerCase();
         }
-        return trimmed.replaceAll("[^+\\d]", "");
+        String digits = trimmed.replaceAll("[^+\\d]", "");
+        return !digits.isBlank() ? digits : trimmed.toLowerCase();
     }
 }

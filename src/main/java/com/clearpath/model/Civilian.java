@@ -27,6 +27,9 @@ public class Civilian {
     @Column(name = "display_name", length = 100)
     private String displayName;
 
+    @Column(name = "password_hash", length = 255)
+    private String passwordHash;
+
     @Column(name = "role", nullable = false, length = 50)
     private String role = "ROLE_CIVILIAN";
 
@@ -35,6 +38,9 @@ public class Civilian {
 
     @Column(name = "last_seen_at")
     private Instant lastSeenAt;
+
+    @Column(name = "last_login_at")
+    private Instant lastLoginAt;
 
     public Civilian() {}
 
@@ -81,6 +87,9 @@ public class Civilian {
     public String getDisplayName() { return displayName; }
     public void setDisplayName(String displayName) { this.displayName = displayName; }
 
+    public String getPasswordHash() { return passwordHash; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
 
@@ -89,4 +98,7 @@ public class Civilian {
 
     public Instant getLastSeenAt() { return lastSeenAt; }
     public void setLastSeenAt(Instant lastSeenAt) { this.lastSeenAt = lastSeenAt; }
+
+    public Instant getLastLoginAt() { return lastLoginAt; }
+    public void setLastLoginAt(Instant lastLoginAt) { this.lastLoginAt = lastLoginAt; }
 }

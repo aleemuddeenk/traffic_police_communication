@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (AppState.token) {
     fetchProfile();
-  } else if (role === 'POLICE') {
+  } else if (role === 'POLICE' || sessionStorage.getItem('clearpath_ui_screen') === 'loginScreen') {
     showScreen('loginScreen');
   }
   // Otherwise, civilian-app.js DOMContentLoaded shows the role chooser
@@ -190,6 +190,9 @@ function showScreen(screenId) {
 
   const target = document.getElementById(screenId);
   if (target) target.style.display = '';
+  if (screenId) {
+    sessionStorage.setItem('clearpath_ui_screen', screenId);
+  }
 
   if (screenId === 'dutyScreen' && AppState.map) {
     setTimeout(() => AppState.map.invalidateSize(), 200);
@@ -871,6 +874,7 @@ function handleLogout() {
   if (oldToken && AppState.isOnDuty) {
     fetch('/api/duty/end', {
       method: 'POST',
+      keepalive: true,
       headers: { 'Authorization': `Bearer ${oldToken}` }
     }).catch(() => {});
   }
@@ -879,6 +883,7 @@ function handleLogout() {
   localStorage.removeItem('clearpath_token');
   localStorage.removeItem('clearpath_role');
   localStorage.removeItem('clearpath_loc_locked');
+  sessionStorage.removeItem('clearpath_ui_screen');
   AppState.token    = null;
   AppState.officer  = null;
   AppState.isOnDuty = false;

@@ -63,6 +63,13 @@ public class ResendEmailServiceImpl implements EmailService {
     }
 
     @Override
+    public EmailSendResult sendPasswordResetEmail(String toEmail, String otpCode) {
+        String subject = "Reset Your ClearPath Password — Code: " + otpCode;
+        String html = buildResetHtml(otpCode);
+        return sendEmail(toEmail, subject, html, "PASSWORD_RESET");
+    }
+
+    @Override
     public EmailSendResult sendEmail(String toEmail, String subject, String htmlBody, String emailType) {
         if (toEmail == null || toEmail.isBlank()) {
             return new EmailSendResult(false, "RESEND", null, "Recipient email is empty");
@@ -140,6 +147,29 @@ public class ResendEmailServiceImpl implements EmailService {
                 </p>
                 <p style="margin:16px 0 0;color:#737785;font-size:12px;">
                   If you did not request this code, you can safely ignore this email.
+                </p>
+              </div>
+            </div>
+            """.formatted(otpCode);
+    }
+
+    private String buildResetHtml(String otpCode) {
+        return """
+            <div style="font-family:'Public Sans',Arial,sans-serif;max-width:480px;margin:0 auto;background:#F8F9FF;padding:24px;border-radius:10px;border:1px solid #C3C6D6;">
+              <div style="background:#0D1B2A;color:#FFFFFF;padding:16px 20px;border-radius:8px 8px 0 0;">
+                <div style="font-size:18px;font-weight:800;letter-spacing:-0.01em;">ClearPath V2V</div>
+                <div style="font-size:12px;color:#CBD5E1;margin-top:2px;">Password Reset Verification</div>
+              </div>
+              <div style="background:#FFFFFF;padding:24px 20px;border-radius:0 0 8px 8px;border:1px solid #E2E8F0;border-top:none;">
+                <p style="margin:0 0 12px;color:#0F1C2C;font-size:15px;font-weight:600;">Your password reset code:</p>
+                <div style="background:#FFF0F0;border:1px solid #FECACA;border-radius:6px;padding:14px;text-align:center;margin-bottom:16px;">
+                  <span style="font-size:32px;font-weight:800;letter-spacing:8px;color:#B81217;font-variant-numeric:tabular-nums;">%s</span>
+                </div>
+                <p style="margin:0 0 8px;color:#434653;font-size:13px;line-height:1.5;">
+                  Enter this 6-digit code along with your new password on ClearPath. This code expires in <strong>5 minutes</strong>.
+                </p>
+                <p style="margin:16px 0 0;color:#737785;font-size:12px;">
+                  If you did not request a password reset, you can safely ignore this email.
                 </p>
               </div>
             </div>

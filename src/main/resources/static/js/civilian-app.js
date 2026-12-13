@@ -30,6 +30,7 @@ let civDismissedAlertId = null;
    SCREEN NAVIGATION  (global — called from onclick / police code)
 ─────────────────────────────────────────────────────────────── */
 function showRoleChooser() {
+  sessionStorage.setItem('clearpath_ui_screen', 'roleChooserScreen');
   hideAllScreens();
   show('roleChooserScreen');
   // Kick off the canvas animation on the chooser
@@ -37,16 +38,94 @@ function showRoleChooser() {
 }
 
 function showPoliceLogin() {
+  sessionStorage.setItem('clearpath_ui_screen', 'loginScreen');
   hideAllScreens();
   show('loginScreen');
-  // The police canvas was removed from loginScreen pane — no canvas needed here
 }
 
-function showCivilianLogin() {
+function showCivilianLogin(preserveMode) {
+  sessionStorage.setItem('clearpath_ui_screen', 'civilianLoginScreen');
   hideAllScreens();
   show('civilianLoginScreen');
+  if (!preserveMode) {
+    switchCivAuthTab('signin');
+  }
   if (window.startLoginCanvas) window.startLoginCanvas('civLoginMapCanvas');
 }
+
+function saveCivSession(data, fallbackIdent) {
+  civToken   = data.token;
+  civProfile = data.profile || {};
+  localStorage.setItem('clearpath_token',         civToken);
+  localStorage.setItem('clearpath_role',          'CIVILIAN');
+  localStorage.setItem('clearpath_auth_provider', data.authProvider || 'CLEARPATH_JWT');
+  localStorage.setItem('clearpath_civ_phone',     (civProfile && (civProfile.email || civProfile.phoneNumber)) || fallbackIdent || 'Civilian');
+  localStorage.setItem('clearpath_civ_profile',   JSON.stringify(civProfile));
+  if (data.refreshToken) {
+    localStorage.setItem('clearpath_refresh_token', data.refreshToken);
+  }
+  sessionStorage.setItem('clearpath_ui_screen', 'civilianDashScreen');
+}
+
+function switchCivAuthTab(tab) {
+  hideCivError();
+  hideCivSuccess();
+  const tabsEl = document.getElementById('civAuthTabs');
+  const signInTab = document.getElementById('civTabSignIn');
+  const signUpTab = document.getElementById('civTabSignUp');
+  const signInForm = document.getElementById('civSignInForm');
+  const signUpForm = document.getElementById('civSignUpForm');
+  const forgotForm = document.getElementById('civForgotForm');
+  const otpOnlyForm = document.getElementById('civOtpOnlyForm');
+
+  if (tabsEl) tabsEl.style.display = (tab === 'signin' || tab === 'signup') ? '' : 'none';
+  if (signInTab) signInTab.classList.toggle('active', tab === 'signin');
+  if (signUpTab) signUpTab.classList.toggle('active', tab === 'signup');
+
+  if (signInForm) signInForm.style.display = tab === 'signin' ? '' : 'none';
+  if (signUpForm) signUpForm.style.display = tab === 'signup' ? '' : 'none';
+  if (forgotForm) forgotForm.style.display = tab === 'forgot' ? '' : 'none';
+  if (otpOnlyForm) otpOnlyForm.style.display = tab === 'otp' ? '' : 'none';
+
+  if (tab === 'signup') civBackToSignupStep1();
+  if (tab === 'forgot') {
+    const f1 = document.getElementById('civForgotStep1');
+    const f2 = document.getElementById('civForgotStep2');
+    if (f1) f1.style.display = '';
+    if (f2) f2.style.display = 'none';
+  }
+}
+
+function showCivForgotPassword() {
+  switchCivAuthTab('forgot');
+  const loginEmail = (document.getElementById('civLoginEmailInput')?.value || '').trim();
+  const forgotInput = document.getElementById('civForgotEmailInput');
+  if (loginEmail && forgotInput && !forgotInput.value) forgotInput.value = loginEmail;
+}
+
+function showCivOtpOnlyLogin() {
+  switchCivAuthTab('otp');
+  civGoBackToPhone();
+}
+
+function civBackToSignupStep1() {
+  const s1 = document.getElementById('civSignUpStep1');
+  const s2 = document.getElementById('civSignUpStep2');
+  const db = document.getElementById('civSignupDemoOtpBox');
+  if (s1) s1.style.display = '';
+  if (s2) s2.style.display = 'none';
+  if (db) db.style.display = 'none';
+  hideCivError();
+  hideCivSuccess();
+}
+
+window.showRoleChooser = showRoleChooser;
+window.showPoliceLogin = showPoliceLogin;
+window.showCivilianLogin = showCivilianLogin;
+window.switchCivAuthTab = switchCivAuthTab;
+window.showCivForgotPassword = showCivForgotPassword;
+window.showCivOtpOnlyLogin = showCivOtpOnlyLogin;
+window.civBackToSignupStep1 = civBackToSignupStep1;
 
 function hideAllScreens() {
   const ids = [
@@ -77,18 +156,262 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (savedToken && savedRole === 'CIVILIAN') {
     civToken   = savedToken;
-    civProfile = JSON.parse(localStorage.getItem('clearpath_civ_profile') || '{}');
+    try {
+      civProfile = JSON.parse(localStorage.getItem('clearpath_civ_profile') || '{}');
+    } catch (e) {
+      civProfile = {};
+    }
     launchCivilianDash();
     return;
   }
 
   if (savedToken && savedRole === 'POLICE') {
     // Police flow handled by clearpath-app.js — it reads the token itself
-    // Just make sure we don't show the chooser for returning police officers
-    return; // clearpath-app.js DOMContentLoaded fires too and handles this
+    return;
+  }
+
+  const savedUi = sessionStorage.getItem('clearpath_ui_screen');
+  if (savedUi === 'civilianLoginScreen') {
+    showCivilianLogin();
+    return;
+  }
+  if (savedUi === 'loginScreen') {
+    showPoliceLogin();
+    return;
   }
 
   showRoleChooser();
+});
+
+/* ──────────────────────────────────────────────────────────────
+   PASSWORD SIGN IN (Civilian DB + Supabase)
+─────────────────────────────────────────────────────────────── */
+document.getElementById('civPasswordLoginBtn')?.addEventListener('click', async () => {
+  const email = (document.getElementById('civLoginEmailInput')?.value || '').trim();
+  const password = document.getElementById('civLoginPasswordInput')?.value || '';
+
+  if (!email || !password) {
+    showCivError('Please enter your email address and password.');
+    return;
+  }
+
+  setBtn('civPasswordLoginBtn', 'Signing in…', true);
+  hideCivError();
+  hideCivSuccess();
+
+  try {
+    const res = await fetch('/api/auth/civilian/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showCivError(data.message || 'Incorrect email or password.');
+      setBtn('civPasswordLoginBtn', 'Sign In →', false);
+      return;
+    }
+
+    saveCivSession(data, email);
+    setBtn('civPasswordLoginBtn', 'Sign In →', false);
+    launchCivilianDash();
+  } catch (e) {
+    showCivError('Network error. Please check your connection.');
+    setBtn('civPasswordLoginBtn', 'Sign In →', false);
+  }
+});
+
+/* ──────────────────────────────────────────────────────────────
+   SIGN UP FLOW (Name + Email + Password + Resend OTP)
+─────────────────────────────────────────────────────────────── */
+document.getElementById('civSignupSendOtpBtn')?.addEventListener('click', async () => {
+  const fullName = (document.getElementById('civSignupNameInput')?.value || '').trim();
+  const email    = (document.getElementById('civSignupEmailInput')?.value || '').trim();
+  const phone    = (document.getElementById('civSignupPhoneInput')?.value || '').trim();
+  const password = document.getElementById('civSignupPasswordInput')?.value || '';
+
+  if (!email || !email.includes('@')) {
+    showCivError('Please enter a valid email address.');
+    return;
+  }
+  if (password.length < 6) {
+    showCivError('Password must be at least 6 characters.');
+    return;
+  }
+
+  setBtn('civSignupSendOtpBtn', 'Sending code…', true);
+  hideCivError();
+  hideCivSuccess();
+
+  try {
+    const res = await fetch('/api/auth/civilian/send-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, phoneNumber: phone || null })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showCivError(data.message || 'Could not send verification code.');
+      setBtn('civSignupSendOtpBtn', 'Send Verification Code →', false);
+      return;
+    }
+
+    document.getElementById('civSignupEmailDisplay').textContent = data.target || email;
+    const noticeEl = document.getElementById('civSignupOtpSentNotice');
+    if (noticeEl) {
+      noticeEl.innerHTML = data.deliveryChannel === 'RESEND_EMAIL'
+        ? 'Verification code emailed via <strong>Resend</strong> to <strong>' + (data.target || email) + '</strong>'
+        : (data.message || ('Code ready for <strong>' + (data.target || email) + '</strong>'));
+    }
+
+    const demoBox = document.getElementById('civSignupDemoOtpBox');
+    if (data.demoOtp && demoBox) {
+      demoBox.style.display = '';
+      document.getElementById('civSignupDemoOtpVal').textContent = data.demoOtp;
+    } else if (demoBox) {
+      demoBox.style.display = 'none';
+    }
+
+    document.getElementById('civSignUpStep1').style.display = 'none';
+    document.getElementById('civSignUpStep2').style.display = '';
+    setBtn('civSignupSendOtpBtn', 'Send Verification Code →', false);
+  } catch (e) {
+    showCivError('Network error. Please check your connection.');
+    setBtn('civSignupSendOtpBtn', 'Send Verification Code →', false);
+  }
+});
+
+document.getElementById('civSignupConfirmBtn')?.addEventListener('click', async () => {
+  const fullName = (document.getElementById('civSignupNameInput')?.value || '').trim();
+  const email    = (document.getElementById('civSignupEmailInput')?.value || '').trim();
+  const phone    = (document.getElementById('civSignupPhoneInput')?.value || '').trim();
+  const password = document.getElementById('civSignupPasswordInput')?.value || '';
+  const otp      = (document.getElementById('civSignupOtpInput')?.value || '').trim();
+
+  if (!otp || otp.length < 4) {
+    showCivError('Please enter the 6-digit verification code.');
+    return;
+  }
+
+  setBtn('civSignupConfirmBtn', 'Creating account…', true);
+  hideCivError();
+
+  try {
+    const res = await fetch('/api/auth/civilian/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fullName, email, phoneNumber: phone || null, password, otp })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showCivError(data.message || 'Sign up failed. Check your code and try again.');
+      setBtn('civSignupConfirmBtn', 'Verify & Create Account →', false);
+      return;
+    }
+
+    saveCivSession(data, email);
+    setBtn('civSignupConfirmBtn', 'Verify & Create Account →', false);
+    launchCivilianDash();
+  } catch (e) {
+    showCivError('Network error. Please check your connection.');
+    setBtn('civSignupConfirmBtn', 'Verify & Create Account →', false);
+  }
+});
+
+/* ──────────────────────────────────────────────────────────────
+   FORGOT PASSWORD / RESET PASSWORD FLOW (Resend + DB)
+─────────────────────────────────────────────────────────────── */
+document.getElementById('civForgotSendBtn')?.addEventListener('click', async () => {
+  const email = (document.getElementById('civForgotEmailInput')?.value || '').trim();
+  if (!email || !email.includes('@')) {
+    showCivError('Please enter your registered email address.');
+    return;
+  }
+
+  setBtn('civForgotSendBtn', 'Sending reset code…', true);
+  hideCivError();
+  hideCivSuccess();
+
+  try {
+    const res = await fetch('/api/auth/civilian/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showCivError(data.message || 'Unable to send password reset code.');
+      setBtn('civForgotSendBtn', 'Send Reset Code →', false);
+      return;
+    }
+
+    document.getElementById('civForgotEmailDisplay').textContent = data.target || email;
+    const noticeEl = document.getElementById('civForgotOtpSentNotice');
+    if (noticeEl) {
+      noticeEl.innerHTML = data.deliveryChannel === 'RESEND_EMAIL'
+        ? 'Reset code emailed via <strong>Resend</strong> to <strong>' + (data.target || email) + '</strong>'
+        : (data.message || ('Reset code ready for <strong>' + (data.target || email) + '</strong>'));
+    }
+
+    const demoBox = document.getElementById('civForgotDemoOtpBox');
+    if (data.demoOtp && demoBox) {
+      demoBox.style.display = '';
+      document.getElementById('civForgotDemoOtpVal').textContent = data.demoOtp;
+    } else if (demoBox) {
+      demoBox.style.display = 'none';
+    }
+
+    document.getElementById('civForgotStep1').style.display = 'none';
+    document.getElementById('civForgotStep2').style.display = '';
+    setBtn('civForgotSendBtn', 'Send Reset Code →', false);
+  } catch (e) {
+    showCivError('Network error. Please check your connection.');
+    setBtn('civForgotSendBtn', 'Send Reset Code →', false);
+  }
+});
+
+document.getElementById('civResetPasswordBtn')?.addEventListener('click', async () => {
+  const email       = (document.getElementById('civForgotEmailInput')?.value || '').trim();
+  const otp         = (document.getElementById('civForgotOtpInput')?.value || '').trim();
+  const newPassword = document.getElementById('civForgotNewPasswordInput')?.value || '';
+
+  if (!otp || otp.length < 4) {
+    showCivError('Please enter the 6-digit reset code.');
+    return;
+  }
+  if (newPassword.length < 6) {
+    showCivError('New password must be at least 6 characters.');
+    return;
+  }
+
+  setBtn('civResetPasswordBtn', 'Updating password…', true);
+  hideCivError();
+
+  try {
+    const res = await fetch('/api/auth/civilian/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, otp, newPassword })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showCivError(data.message || 'Could not reset password. Check the code and try again.');
+      setBtn('civResetPasswordBtn', 'Reset Password & Sign In →', false);
+      return;
+    }
+
+    saveCivSession(data, email);
+    setBtn('civResetPasswordBtn', 'Reset Password & Sign In →', false);
+    launchCivilianDash();
+  } catch (e) {
+    showCivError('Network error. Please check your connection.');
+    setBtn('civResetPasswordBtn', 'Reset Password & Sign In →', false);
+  }
 });
 
 /* ──────────────────────────────────────────────────────────────
@@ -169,16 +492,7 @@ document.getElementById('civVerifyOtpBtn')?.addEventListener('click', async () =
       return;
     }
 
-    civToken   = data.token;
-    civProfile = data.profile;
-    localStorage.setItem('clearpath_token',         civToken);
-    localStorage.setItem('clearpath_role',          'CIVILIAN');
-    localStorage.setItem('clearpath_auth_provider', data.authProvider || 'CLEARPATH_JWT');
-    localStorage.setItem('clearpath_civ_phone',     email || phone || (civProfile && (civProfile.email || civProfile.phoneNumber)) || 'Civilian');
-    localStorage.setItem('clearpath_civ_profile',   JSON.stringify(civProfile));
-    if (data.refreshToken) {
-      localStorage.setItem('clearpath_refresh_token', data.refreshToken);
-    }
+    saveCivSession(data, email || phone);
 
     setBtn('civVerifyOtpBtn', 'Verify and enter →', false);
     launchCivilianDash();
@@ -212,11 +526,11 @@ function launchCivilianDash() {
 
   // Logout handlers
   const topLogout = document.getElementById('civLogoutBtn');
-  if (topLogout) topLogout.onclick = civilianLogout;
+  if (topLogout) topLogout.onclick = () => civilianLogout(false);
   const bottomLogout = document.getElementById('civBottomLogoutBtn');
-  if (bottomLogout) bottomLogout.onclick = civilianLogout;
+  if (bottomLogout) bottomLogout.onclick = () => civilianLogout(false);
   const centerLogout = document.getElementById('civCenterLogoutBtn');
-  if (centerLogout) centerLogout.onclick = civilianLogout;
+  if (centerLogout) centerLogout.onclick = () => civilianLogout(false);
   document.getElementById('civDismissAlertBtn').onclick = () => dismissCivAlert(true);
 
   // Display user email or phone cleanly
@@ -345,8 +659,8 @@ async function pollCivilianActiveAlerts() {
           headers: { 'Authorization': 'Bearer ' + civToken }
         });
       } else {
+        civilianLogout(true);
         showCivError('Session expired. Please sign in again.');
-        civilianLogout();
         return;
       }
     }
@@ -580,17 +894,18 @@ function stopCivilianLocation() {
   if (civWsReconnectTimer) { clearTimeout(civWsReconnectTimer); civWsReconnectTimer = null; }
   civWsConnecting = false;
 
-  // Mark inactive on server
+  // Mark inactive on server immediately (keepalive survives tab navigation/close)
   if (civToken) {
     fetch('/api/civilian/location/stop', {
       method: 'DELETE',
+      keepalive: true,
       headers: { 'Authorization': 'Bearer ' + civToken }
     }).catch(() => {});
   }
 }
 
 /* ── Logout ─────────────────────────────────────────────────── */
-function civilianLogout() {
+function civilianLogout(stayOnCivilianLogin = false) {
   if (window.stopAmbulanceAlarm) window.stopAmbulanceAlarm();
   else if (window.ambulanceSiren) window.ambulanceSiren.stop();
   if ('vibrate' in navigator) {
@@ -607,7 +922,12 @@ function civilianLogout() {
   localStorage.removeItem('clearpath_civ_phone');
   civToken = civProfile = civStompClient = civActiveAlert = civDismissedAlertId = null;
   dismissCivAlert(false);
-  showRoleChooser();
+  if (stayOnCivilianLogin === true) {
+    showCivilianLogin();
+  } else {
+    sessionStorage.removeItem('clearpath_ui_screen');
+    showRoleChooser();
+  }
 }
 
 /* ──────────────────────────────────────────────────────────────
@@ -620,6 +940,7 @@ function oppositeDirection(dir) {
 }
 
 function showCivError(msg) {
+  hideCivSuccess();
   const el = document.getElementById('civLoginErrorMsg');
   if (!el) return;
   el.textContent = msg;
@@ -627,6 +948,17 @@ function showCivError(msg) {
 }
 function hideCivError() {
   const el = document.getElementById('civLoginErrorMsg');
+  if (el) el.hidden = true;
+}
+function showCivSuccess(msg) {
+  hideCivError();
+  const el = document.getElementById('civLoginSuccessMsg');
+  if (!el) return;
+  el.textContent = msg;
+  el.hidden = false;
+}
+function hideCivSuccess() {
+  const el = document.getElementById('civLoginSuccessMsg');
   if (el) el.hidden = true;
 }
 

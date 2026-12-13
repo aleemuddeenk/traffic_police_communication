@@ -6,18 +6,23 @@ package com.clearpath.service;
  */
 public interface OtpService {
 
-    /**
-     * Generates and dispatches an OTP to the given phone number.
-     * @param phoneNumber recipient mobile number
-     * @return the generated or mock OTP code
-     */
-    String sendOtp(String phoneNumber);
+    record OtpDispatchResult(String otp, boolean emailSent, String provider, String error) {}
 
     /**
-     * Verifies the submitted OTP against the phone number.
-     * @param phoneNumber recipient mobile number
-     * @param submittedOtp OTP code entered by the user
-     * @return true if valid and not expired, false otherwise
+     * Generates and dispatches an OTP to the given identifier.
+     * @param identifier recipient email or mobile number
+     * @return the generated or mock OTP code
      */
-    boolean verifyOtp(String phoneNumber, String submittedOtp);
+    String sendOtp(String identifier);
+
+    /**
+     * Generates and dispatches an OTP for a specific purpose ("SIGNUP", "LOGIN", or "RESET"),
+     * returning full delivery status.
+     */
+    OtpDispatchResult sendOtpWithStatus(String identifier, String purpose);
+
+    /**
+     * Verifies the submitted OTP against the identifier.
+     */
+    boolean verifyOtp(String identifier, String submittedOtp);
 }

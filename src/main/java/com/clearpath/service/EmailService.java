@@ -11,5 +11,7 @@ public interface EmailService {
 
     EmailSendResult sendOtpEmail(String toEmail, String otpCode);
 
+    EmailSendResult sendPasswordResetEmail(String toEmail, String otpCode);
+
     EmailSendResult sendEmail(String toEmail, String subject, String htmlBody, String emailType);
 }

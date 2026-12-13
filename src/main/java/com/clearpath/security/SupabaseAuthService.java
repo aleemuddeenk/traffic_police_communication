@@ -158,6 +158,10 @@ public class SupabaseAuthService {
      * Supabase to re-send an email (since Resend already delivered ClearPath's OTP email).
      */
     public Optional<SupabaseSessionResult> createOrSyncCivilianSession(String email, String phoneNumber, String displayName) {
+        return createOrSyncCivilianSession(email, phoneNumber, displayName, null);
+    }
+
+    public Optional<SupabaseSessionResult> createOrSyncCivilianSession(String email, String phoneNumber, String displayName, String password) {
         if (!isAdminConfigured() || email == null || email.isBlank()) {
             return Optional.empty();
         }
@@ -175,6 +179,9 @@ public class SupabaseAuthService {
             Map<String, Object> createPayload = new LinkedHashMap<>();
             createPayload.put("email", normalizedEmail);
             createPayload.put("email_confirm", true);
+            if (password != null && !password.isBlank()) {
+                createPayload.put("password", password);
+            }
             createPayload.put("app_metadata", Map.of(
                     "role", "CIVILIAN",
                     "clearpath_role", "ROLE_CIVILIAN"
@@ -209,11 +216,14 @@ public class SupabaseAuthService {
                 userIdStr = linkJson.path("user").path("id").asText("");
             }
 
-            // Ensure app_metadata is enforced even on pre-existing accounts
+            // Ensure app_metadata (and password if supplied) is synced on existing accounts too
             if (!userIdStr.isBlank()) {
-                sendSupabaseAdminRequest("PUT", "/auth/v1/admin/users/" + userIdStr, Map.of(
-                        "app_metadata", Map.of("role", "CIVILIAN", "clearpath_role", "ROLE_CIVILIAN")
-                ));
+                Map<String, Object> updatePayload = new LinkedHashMap<>();
+                updatePayload.put("app_metadata", Map.of("role", "CIVILIAN", "clearpath_role", "ROLE_CIVILIAN"));
+                if (password != null && !password.isBlank()) {
+                    updatePayload.put("password", password);
+                }
+                sendSupabaseAdminRequest("PUT", "/auth/v1/admin/users/" + userIdStr, updatePayload);
             }
 
             if (hashedToken.isBlank()) {

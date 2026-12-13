@@ -127,10 +127,15 @@ class ClearPathApplicationTests {
         assertFalse(civAlerts.isEmpty(), "Civilian active-alert fallback should return the approaching ambulance");
         assertEquals("SE", civAlerts.get(0).compassDirection());
 
-        // Also verify non-@ identifier lookup (e.g. ".") resolves cleanly
+        // Verify non-@ identifier lookup (e.g. ".") resolves cleanly
         Civilian dotCiv = civilianLookupService.findOrProvisionCivilian(".", ".", null, null);
         assertTrue(civilianLookupService.findByIdentifier(".").isPresent(),
                 "Non-@ civilian identifier '.' must resolve via findByIdentifier");
         assertEquals(dotCiv.getId(), civilianLookupService.findByIdentifier("CIV:.").orElseThrow().getId());
+
+        // Verify newly logged-in civilian does NOT receive alerts created before login
+        civAhead.setLastLoginAt(java.time.Instant.now().plusSeconds(5));
+        assertTrue(alertService.getActiveAlertsForCivilian(civAhead).isEmpty(),
+                "Alerts created before civilian login must not notify upon fresh login");
     }
 }

@@ -6,6 +6,7 @@ import com.clearpath.security.CustomUserDetailsService;
 import com.clearpath.security.SupabaseAuthService;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -95,6 +96,17 @@ public class CivilianLookupService {
         }
 
         return dirty ? civilianRepository.save(civilian) : civilian;
+    }
+
+    public Civilian markLogin(Civilian civilian) {
+        Instant now = Instant.now();
+        civilian.setLastLoginAt(now);
+        civilian.setLastSeenAt(now);
+        return civilianRepository.save(civilian);
+    }
+
+    public Civilian save(Civilian civilian) {
+        return civilianRepository.save(civilian);
     }
 
     public Civilian syncFromSupabaseClaims(SupabaseAuthService.SupabaseUserClaims claims) {
