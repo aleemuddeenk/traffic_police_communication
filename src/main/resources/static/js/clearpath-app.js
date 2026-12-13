@@ -204,9 +204,9 @@ function fillCredentials(id, label) {
   document.getElementById('passwordInput').value = 'password123';
   const errBox = document.getElementById('loginErrorMsg');
   errBox.textContent = `Profile selected: ${label}`;
-  errBox.style.borderLeftColor = '#1C1C18';
-  errBox.style.background = '#EFECE4';
-  errBox.style.color = '#1C1C18';
+  errBox.style.borderLeftColor = '#007AFF';
+  errBox.style.background = '#EDF5FF';
+  errBox.style.color = '#005EC4';
   errBox.hidden = false;
 }
 
@@ -259,9 +259,9 @@ async function handleLogin() {
 function showLoginError(msg) {
   const errBox = document.getElementById('loginErrorMsg');
   errBox.textContent = msg;
-  errBox.style.borderLeftColor = '#B61910';
-  errBox.style.background = '#FDF2F1';
-  errBox.style.color = '#8F1009';
+  errBox.style.borderLeftColor = '#FF3B30';
+  errBox.style.background = '#FFF1F0';
+  errBox.style.color = '#D70015';
   errBox.hidden = false;
 }
 
@@ -436,7 +436,7 @@ function initPickerMap() {
 
     const pinIcon = L.divIcon({
       className: 'picker-officer-pin',
-      html: `<div style="background:#1C1C18;color:#fff;border:3px solid #fff;border-radius:4px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(28,28,24,0.35);font-size:16px;">👮</div>`,
+      html: `<div style="background:#007AFF;color:#fff;border:3px solid #fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,122,255,0.4);font-size:16px;">👮</div>`,
       iconSize: [32, 32],
       iconAnchor: [16, 16]
     });
@@ -935,7 +935,7 @@ function initMap() {
 
   const officerIcon = L.divIcon({
     className: 'officer-map-pin',
-    html: `<div style="background:#1C1C18;color:#fff;border:2.5px solid #fff;width:26px;height:26px;border-radius:4px;box-shadow:0 2px 8px rgba(28,28,24,0.45);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;">👮</div>`,
+    html: `<div style="background:#007AFF;color:#fff;border:2.5px solid #fff;width:28px;height:28px;border-radius:50%;box-shadow:0 3px 10px rgba(0,122,255,0.45);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;">👮</div>`,
     iconSize: [26, 26],
     iconAnchor: [13, 13]
   });
@@ -945,7 +945,7 @@ function initMap() {
     icon: officerIcon,
     draggable: false
   }).addTo(AppState.map)
-    .bindPopup(`<b>${officerName}</b><br><small style="color:#1C1C18;font-weight:600;">🔒 Patrol post locked (Sign out to change location)</small>`);
+    .bindPopup(`<b>${officerName}</b><br><small style="color:#007AFF;font-weight:600;">🔒 Patrol post locked (Sign out to change location)</small>`);
 
   updateCoordsDisplay();
   updateLocationModeBadges();
@@ -1159,7 +1159,7 @@ async function handleTriggerAlert() {
       if (AppState.ambulanceMarker) AppState.map.removeLayer(AppState.ambulanceMarker);
       const ambIcon = L.divIcon({
         className: 'amb-map-pin',
-        html: `<div style="background:#DA3627;border:2px solid #fff;width:24px;height:24px;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px;box-shadow:0 2px 8px rgba(182,25,16,0.55);">A</div>`,
+        html: `<div style="background:#FF3B30;border:2.5px solid #fff;width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px;box-shadow:0 3px 10px rgba(255,59,48,0.5);">A</div>`,
         iconSize: [24, 24],
         iconAnchor: [12, 12]
       });

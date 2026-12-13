@@ -777,7 +777,7 @@ function initCivAlertMap(ambLat, ambLon) {
   // Ambulance marker (red)
   if (civAmbMarker) civAmbMarker.remove();
   const ambIcon = L.divIcon({
-    html: '<div style="background:#DA3627;width:16px;height:16px;border-radius:3px;border:3px solid #fff;box-shadow:0 0 8px rgba(182,25,16,.75);"></div>',
+    html: '<div style="background:#FF3B30;width:16px;height:16px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 10px rgba(255,59,48,.7);"></div>',
     iconAnchor: [8, 8], className: ''
   });
   civAmbMarker = L.marker([ambLat, ambLon], { icon: ambIcon })
@@ -787,7 +787,7 @@ function initCivAlertMap(ambLat, ambLon) {
   if (civMyLat && civMyLon) {
     if (civMeMarker) civMeMarker.remove();
     const meIcon = L.divIcon({
-      html: '<div style="background:#1C1C18;width:12px;height:12px;border-radius:50%;border:2px solid #fff;"></div>',
+      html: '<div style="background:#007AFF;width:13px;height:13px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,122,255,.45);"></div>',
       iconAnchor: [6, 6], className: ''
     });
     civMeMarker = L.marker([civMyLat, civMyLon], { icon: meIcon })

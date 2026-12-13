@@ -1,8 +1,8 @@
 /**
- * ClearPath — Swiss Editorial Tactical Radar Canvas (Stitch Redesign)
- * Matte charcoal frame (#181917) with crisp vector corridor lines,
- * white 5 km forward-cone sweep, emerald receiver pings (#4EDEA3),
- * and Signal Vermilion ambulance unit (#DA3627).
+ * ClearPath — Apple Maps Inspired Live Corridor Preview Canvas
+ * Smooth dark slate map canvas (#141923) with soft curved route ribbon,
+ * subtle System Blue 5 km forward beam, System Green driver pings (#34C759),
+ * and glowing System Red ambulance beacon (#FF3B30).
  */
 (function () {
   function mountRadarCanvas(canvasId) {
@@ -12,24 +12,24 @@
 
     const ctx = canvas.getContext('2d');
     let W = 0, H = 0;
-    const amb = { x: 0, y: 0, t: 0.08, speed: 0.0011 };
+    const amb = { x: 0, y: 0, t: 0.1, speed: 0.00105 };
     let rings = [];
     let pingTimer = 0;
 
     const road = [
-      { x: 0.12, y: 0.84 },
-      { x: 0.36, y: 0.65 },
-      { x: 0.56, y: 0.50 },
-      { x: 0.78, y: 0.34 },
-      { x: 0.92, y: 0.22 }
+      { x: 0.10, y: 0.85 },
+      { x: 0.34, y: 0.67 },
+      { x: 0.55, y: 0.51 },
+      { x: 0.77, y: 0.34 },
+      { x: 0.93, y: 0.21 }
     ];
 
     const receivers = [
-      { nx: 0.64, ny: 0.43, active: false, id: 'UNIT-02' },
-      { nx: 0.77, ny: 0.32, active: false, id: 'CIV-42' },
-      { nx: 0.48, ny: 0.54, active: false, id: 'CIV-19' },
-      { nx: 0.31, ny: 0.33, active: false, id: 'OFF-AXIS' },
-      { nx: 0.72, ny: 0.70, active: false, id: 'REAR' }
+      { nx: 0.65, ny: 0.43, active: false },
+      { nx: 0.78, ny: 0.33, active: false },
+      { nx: 0.48, ny: 0.56, active: false },
+      { nx: 0.30, ny: 0.35, active: false },
+      { nx: 0.72, ny: 0.70, active: false }
     ];
 
     function resize() {
@@ -59,41 +59,31 @@
     }
 
     function addRing() {
-      rings.push({ x: amb.x, y: amb.y, r: 8, maxR: Math.min(W, H) * 0.44, opacity: 0.75 });
+      rings.push({ x: amb.x, y: amb.y, r: 10, maxR: Math.min(W, H) * 0.42, opacity: 0.65 });
     }
 
-    function drawGrid() {
+    function drawMapBackdrop() {
       ctx.save();
-      // Subtle editorial technical crosshairs
-      ctx.strokeStyle = 'rgba(228, 226, 223, 0.08)';
-      ctx.lineWidth = 1;
-      const step = Math.max(44, Math.min(W, H) / 6);
-      for (let x = step / 2; x < W; x += step) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-      }
-      for (let y = step / 2; y < H; y += step) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    function drawRoads() {
-      ctx.save();
-      // Primary corridor spine
-      ctx.strokeStyle = 'rgba(246, 243, 236, 0.34)';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      road.forEach((p, i) => {
-        if (i === 0) ctx.moveTo(p.x * W, p.y * H);
-        else ctx.lineTo(p.x * W, p.y * H);
+      // Subtle map block arteries (clean Apple Maps dark night aesthetic)
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+      ctx.lineWidth = 1.2;
+      [
+        [0.05, 0.32, 0.95, 0.44],
+        [0.12, 0.56, 0.92, 0.66],
+        [0.24, 0.08, 0.38, 0.95],
+        [0.62, 0.05, 0.76, 0.94]
+      ].forEach(s => {
+        ctx.beginPath();
+        ctx.moveTo(s[0] * W, s[1] * H);
+        ctx.lineTo(s[2] * W, s[3] * H);
+        ctx.stroke();
       });
-      ctx.stroke();
 
-      // Intersecting arterial lines
-      ctx.strokeStyle = 'rgba(246, 243, 236, 0.14)';
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
-      [[0.36, 0.65, 0.45, 0.96], [0.56, 0.50, 0.65, 0.88], [0.78, 0.34, 0.52, 0.12]].forEach(s => {
+      // Intersecting roads
+      ctx.strokeStyle = 'rgba(142, 142, 147, 0.14)';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      [[0.34, 0.67, 0.46, 0.96], [0.55, 0.51, 0.66, 0.88], [0.77, 0.34, 0.50, 0.10]].forEach(s => {
         ctx.beginPath();
         ctx.moveTo(s[0] * W, s[1] * H);
         ctx.lineTo(s[2] * W, s[3] * H);
@@ -102,9 +92,31 @@
       ctx.restore();
     }
 
+    function drawCorridorRoute() {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Soft outer route halo
+      ctx.strokeStyle = 'rgba(10, 132, 255, 0.22)';
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      road.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(p.x * W, p.y * H);
+        else ctx.lineTo(p.x * W, p.y * H);
+      });
+      ctx.stroke();
+
+      // Core Apple Maps blue route line
+      ctx.strokeStyle = 'rgba(10, 132, 255, 0.85)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function drawCone(x, y, angle) {
       const spread = Math.PI / 3; // 60 deg forward cone
-      const length = Math.min(W, H) * 0.44;
+      const length = Math.min(W, H) * 0.42;
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(x, y);
@@ -112,29 +124,18 @@
       ctx.closePath();
 
       const grad = ctx.createRadialGradient(x, y, 0, x, y, length);
-      grad.addColorStop(0,   'rgba(255, 255, 255, 0.16)');
-      grad.addColorStop(0.6, 'rgba(255, 255, 255, 0.06)');
-      grad.addColorStop(1,   'rgba(255, 255, 255, 0.0)');
+      grad.addColorStop(0,   'rgba(255, 59, 48, 0.26)');
+      grad.addColorStop(0.55, 'rgba(10, 132, 255, 0.12)');
+      grad.addColorStop(1,   'rgba(10, 132, 255, 0.0)');
       ctx.fillStyle = grad;
       ctx.fill();
 
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-      ctx.lineWidth = 1;
+      // Smooth outer arc edge
       ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.cos(angle - spread / 2) * length, y + Math.sin(angle - spread / 2) * length);
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.cos(angle + spread / 2) * length, y + Math.sin(angle + spread / 2) * length);
+      ctx.arc(x, y, length, angle - spread / 2, angle + spread / 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+      ctx.lineWidth = 1.2;
       ctx.stroke();
-
-      // Concentric range arcs (1km, 3km, 5km)
-      [0.33, 0.66, 1.0].forEach((ratio) => {
-        ctx.beginPath();
-        ctx.arc(x, y, length * ratio, angle - spread / 2, angle + spread / 2);
-        ctx.strokeStyle = ratio === 1.0 ? 'rgba(246,243,236,0.45)' : 'rgba(246,243,236,0.20)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      });
       ctx.restore();
     }
 
@@ -143,10 +144,10 @@
       rings.forEach(r => {
         ctx.beginPath();
         ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(218, 54, 39, ${r.opacity})`;
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = `rgba(255, 59, 48, ${r.opacity})`;
+        ctx.lineWidth = 1.6;
         ctx.stroke();
-        r.r += 2.2;
+        r.r += 2.0;
         r.opacity *= 0.968;
       });
     }
@@ -162,19 +163,24 @@
         let diff = toNode - angle;
         while (diff >  Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        node.active = (Math.abs(diff) < Math.PI / 3) && (dist < Math.min(W, H) * 0.45);
+        node.active = (Math.abs(diff) < Math.PI / 3) && (dist < Math.min(W, H) * 0.44);
 
         ctx.save();
+        if (node.active) {
+          ctx.beginPath();
+          ctx.arc(ox, oy, 13 + Math.sin(Date.now() / 240) * 3, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(52, 199, 89, 0.22)';
+          ctx.fill();
+        }
+
         ctx.beginPath();
-        ctx.arc(ox, oy, node.active ? 5 : 3.5, 0, Math.PI * 2);
-        ctx.fillStyle = node.active ? '#4EDEA3' : 'rgba(199, 198, 195, 0.40)';
+        ctx.arc(ox, oy, node.active ? 5.5 : 4, 0, Math.PI * 2);
+        ctx.fillStyle = node.active ? '#34C759' : 'rgba(255, 255, 255, 0.28)';
         ctx.fill();
 
         if (node.active) {
-          ctx.beginPath();
-          ctx.arc(ox, oy, 11 + Math.sin(Date.now() / 220) * 3.5, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(78, 222, 163, 0.45)';
-          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 1.6;
           ctx.stroke();
         }
         ctx.restore();
@@ -183,59 +189,66 @@
 
     function drawAmb(x, y) {
       ctx.save();
-      // Vermilion square beacon (Swiss editorial style)
-      ctx.strokeStyle = 'rgba(218, 54, 39, 0.75)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(x - 13, y - 13, 26, 26);
-
-      ctx.fillStyle = '#DA3627';
-      ctx.fillRect(x - 7, y - 7, 14, 14);
-
-      // Crisp white cross inside
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.8;
+      const glow = ctx.createRadialGradient(x, y, 2, x, y, 24);
+      glow.addColorStop(0, 'rgba(255, 59, 48, 0.45)');
+      glow.addColorStop(1, 'rgba(255, 59, 48, 0)');
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.moveTo(x - 3.5, y); ctx.lineTo(x + 3.5, y);
-      ctx.moveTo(x, y - 3.5); ctx.lineTo(x, y + 3.5);
+      ctx.arc(x, y, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(x, y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = '#FF3B30';
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2.5;
       ctx.stroke();
       ctx.restore();
     }
 
-    function draw() {
-      if (!ctx) return;
-      if (canvas.offsetWidth > 0 && (canvas.width !== canvas.offsetWidth || canvas.height !== canvas.offsetHeight)) {
-        resize();
-      }
+    function frame() {
+      if (!W || !H) resize();
       ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = '#181917';
+
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, '#161C28');
+      bgGrad.addColorStop(1, '#10141D');
+      ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, W, H);
 
-      drawGrid();
-      drawRoads();
+      amb.t += amb.speed;
+      if (amb.t > 0.88) { amb.t = 0.08; rings = []; }
 
-      amb.t = (amb.t + amb.speed) % 1;
       const pos = posOnRoad(amb.t);
-      const angle = headingAngle(amb.t);
       amb.x = pos.x;
       amb.y = pos.y;
+      const angle = headingAngle(amb.t);
 
       pingTimer++;
-      if (pingTimer % 85 === 0) addRing();
+      if (pingTimer % 46 === 0) addRing();
 
+      drawMapBackdrop();
+      drawCorridorRoute();
       drawCone(amb.x, amb.y, angle);
       drawRings();
       drawReceivers(amb.x, amb.y, angle);
       drawAmb(amb.x, amb.y);
 
-      requestAnimationFrame(draw);
+      requestAnimationFrame(frame);
     }
 
+    window.addEventListener('resize', resize);
     resize();
     addRing();
-    requestAnimationFrame(draw);
-    window.addEventListener('resize', resize);
+    requestAnimationFrame(frame);
   }
 
-  window.startLoginCanvas = mountRadarCanvas;
-  mountRadarCanvas('loginMapCanvas');
+  function initAllCanvases() {
+    mountRadarCanvas('loginMapCanvas');
+    mountRadarCanvas('civLoginMapCanvas');
+  }
+
+  window.startLoginCanvas = initAllCanvases;
+  window.addEventListener('load', initAllCanvases);
 })();
