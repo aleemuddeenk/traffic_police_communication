@@ -51,7 +51,7 @@ public class MockOtpServiceImpl implements OtpService {
 
         // Use cryptographic random OTP when dispatching real email via Resend;
         // otherwise keep deterministic test code for instant local/demo verification.
-        String otp = (isEmail && emailService.isConfigured())
+        String otp = (isEmail && (emailService.isConfigured() || !allowMockCode))
                 ? String.format("%06d", RANDOM.nextInt(1_000_000))
                 : FIXED_MOCK_OTP;
 

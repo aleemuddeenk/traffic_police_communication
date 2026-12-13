@@ -10,6 +10,7 @@ import com.clearpath.security.SupabaseAuthService;
 import com.clearpath.service.CivilianLookupService;
 import com.clearpath.service.EmailService;
 import com.clearpath.service.OtpService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -33,6 +34,7 @@ public class CivilianAuthController {
     private final SupabaseAuthService supabaseAuthService;
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
+    private final boolean allowMockOtp;
 
     public CivilianAuthController(
             OtpService otpService,
@@ -40,7 +42,8 @@ public class CivilianAuthController {
             JwtTokenProvider jwtTokenProvider,
             SupabaseAuthService supabaseAuthService,
             EmailService emailService,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            @Value("${clearpath.otp.allow-mock-code:true}") boolean allowMockOtp
     ) {
         this.otpService = otpService;
         this.civilianLookupService = civilianLookupService;
@@ -48,6 +51,7 @@ public class CivilianAuthController {
         this.supabaseAuthService = supabaseAuthService;
         this.emailService = emailService;
         this.passwordEncoder = passwordEncoder;
+        this.allowMockOtp = allowMockOtp;
     }
 
     /**
@@ -313,14 +317,25 @@ public class CivilianAuthController {
         body.put("deliveryChannel", dispatch.emailSent() ? "RESEND_EMAIL" : "MOCK_DEMO");
         if (dispatch.emailSent()) {
             body.put("message", label + " sent via Resend to " + targetIdentifier + ". Check your inbox.");
-        } else {
-            body.put("message", dispatch.error() != null && !dispatch.error().isBlank()
-                    ? label + " fallback ready (Resend notice: " + dispatch.error() + ")"
-                    : label + " ready for " + targetIdentifier);
-            body.put("demoOtp", dispatch.otp());
-            if (dispatch.error() != null) {
-                body.put("deliveryWarning", dispatch.error());
-            }
+            return ResponseEntity.ok(body);
+        }
+
+        if (!allowMockOtp) {
+            String errMsg = dispatch.error() != null && !dispatch.error().isBlank()
+                    ? "Could not send email via Resend: " + dispatch.error()
+                    : "Email delivery is required because mock OTP is disabled.";
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of(
+                    "error", "EMAIL_DELIVERY_FAILED",
+                    "message", errMsg
+            ));
+        }
+
+        body.put("message", dispatch.error() != null && !dispatch.error().isBlank()
+                ? label + " fallback ready (Resend notice: " + dispatch.error() + ")"
+                : label + " ready for " + targetIdentifier);
+        body.put("demoOtp", dispatch.otp());
+        if (dispatch.error() != null) {
+            body.put("deliveryWarning", dispatch.error());
         }
         return ResponseEntity.ok(body);
     }
