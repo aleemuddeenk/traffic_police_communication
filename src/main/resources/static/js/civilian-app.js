@@ -523,6 +523,8 @@ function launchCivilianDash() {
   // Start location sharing & active-alert REST polling fallback
   startCivilianLocation();
   startCivilianAlertPolling();
+  if (window.ClearPathWakeLock) window.ClearPathWakeLock.acquire('civilian');
+  initCivilianVoiceAndWakeLockUi();
 
   // Logout handlers
   const topLogout = document.getElementById('civLogoutBtn');
@@ -725,13 +727,16 @@ function showCivAlert(payload) {
     initCivAlertMap(ambLat, ambLon);
   }
 
-  // Audio siren & continuous vibration (don't restart on 4s distance refresh of same alert)
+  // Audio siren, spoken voice guidance & vibration (update spoken message smoothly on 4s refresh)
   if (!isSameAlert) {
     if (window.ambulanceSiren) window.ambulanceSiren.start();
     else if (window.playSiren) window.playSiren();
     else if (navigator.vibrate) {
       try { navigator.vibrate([400, 200, 400, 200, 400]); } catch(e){}
     }
+  }
+  if (window.speakCivilianAmbulanceAlert) {
+    window.speakCivilianAmbulanceAlert(fromDir, metres, payload.roadName);
   }
 }
 
@@ -913,6 +918,7 @@ function civilianLogout(stayOnCivilianLogin = false) {
   }
 
   stopCivilianLocation();
+  if (window.ClearPathWakeLock) window.ClearPathWakeLock.release('civilian');
   if (civStompClient) { try { civStompClient.disconnect(); } catch(e){} }
   localStorage.removeItem('clearpath_token');
   localStorage.removeItem('clearpath_role');
@@ -967,4 +973,49 @@ function setBtn(id, label, disabled) {
   if (!btn) return;
   btn.textContent = label;
   btn.disabled = disabled;
+}
+
+function initCivilianVoiceAndWakeLockUi() {
+  const voiceBtn = document.getElementById('civVoiceToggleBtn');
+  const syncVoiceUi = () => {
+    if (!voiceBtn || !window.clearPathVoice) return;
+    if (!window.clearPathVoice.isSupported()) {
+      voiceBtn.style.display = 'none';
+      return;
+    }
+    const enabled = window.clearPathVoice.isEnabled();
+    voiceBtn.textContent = enabled ? '🔊 Voice Alerts: On' : '🔇 Voice Alerts: Muted';
+    voiceBtn.classList.toggle('muted', !enabled);
+    voiceBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+  };
+
+  if (voiceBtn && !voiceBtn.dataset.boundVoice) {
+    voiceBtn.dataset.boundVoice = '1';
+    voiceBtn.onclick = () => {
+      if (!window.clearPathVoice) return;
+      const next = !window.clearPathVoice.isEnabled();
+      window.clearPathVoice.setEnabled(next);
+      syncVoiceUi();
+      if (next) {
+        window.clearPathVoice.warmUp();
+        window.clearPathVoice.speakOnce('Voice alerts enabled. You will hear spoken ambulance warnings.');
+      }
+    };
+  }
+  syncVoiceUi();
+
+  const wakePill = document.getElementById('civWakeLockPill');
+  const syncWakeUi = (active) => {
+    if (!wakePill) return;
+    wakePill.style.display = active ? 'inline-flex' : 'none';
+  };
+  if (window.ClearPathWakeLock) {
+    syncWakeUi(window.ClearPathWakeLock.isActive());
+    if (!window._civWakeBound) {
+      window._civWakeBound = true;
+      document.addEventListener('clearpath:wakelock', (e) => {
+        syncWakeUi(Boolean(e && e.detail && e.detail.active));
+      });
+    }
+  }
 }

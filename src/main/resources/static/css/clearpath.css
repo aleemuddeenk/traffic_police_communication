@@ -1423,6 +1423,45 @@ button, input, select { font-family: var(--font-sans); }
   font-weight: 600;
   margin-top: 4px;
 }
+.civ-pref-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.wake-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--amber-bg);
+  color: var(--amber-ink);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.voice-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  border: 1px solid rgba(0, 122, 255, 0.22);
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--trans-fast), color var(--trans-fast);
+}
+.voice-toggle-pill.muted {
+  background: var(--fill-soft);
+  color: var(--ink-2);
+  border-color: var(--border);
+}
 
 .civ-user-card {
   background: var(--white);

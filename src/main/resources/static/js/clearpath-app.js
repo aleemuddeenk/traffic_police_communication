@@ -695,6 +695,7 @@ async function handleConfirmPoliceLocation() {
     connectWebSocket();
     startLocationTracking();
     checkActiveAlerts();
+    if (window.ClearPathWakeLock) window.ClearPathWakeLock.acquire('police');
 
     showToast('✓ Patrol location confirmed! Corridor monitoring active.');
   } catch (err) {
@@ -861,6 +862,7 @@ async function handleEndDuty() {
   AppState.currentIncomingAlert = null;
   stopLocationWatchSafely();
   disconnectWebSocketSafely();
+  if (window.ClearPathWakeLock) window.ClearPathWakeLock.release('police');
 
   try {
     await fetch('/api/duty/end', {
@@ -906,6 +908,7 @@ function handleLogout() {
   }
   stopLocationWatchSafely();
   disconnectWebSocketSafely();
+  if (window.ClearPathWakeLock) window.ClearPathWakeLock.release('police');
   updateHeaderStatus();
   updateLocationModeBadges();
   if (window.showRoleChooser) showRoleChooser();
@@ -1296,9 +1299,12 @@ function handleIncomingEmergencyAlert(alert) {
     console.error('Error populating incoming alert UI:', domErr);
   }
 
-  // Start siren & vibration
+  // Start siren, spoken guidance & vibration
   if (window.ambulanceSiren) {
     window.ambulanceSiren.start();
+  }
+  if (window.speakPoliceAmbulanceAlert) {
+    window.speakPoliceAmbulanceAlert(alert.roadName, alert.distanceKm || 0, alert.compassDirection);
   }
   if ('vibrate' in navigator) {
     try {
@@ -1479,3 +1485,10 @@ async function checkActiveAlerts() {
     }
   } catch (e) {}
 }
+
+document.addEventListener('clearpath:wakelock', (e) => {
+  const badge = document.getElementById('policeWakeLockBadge');
+  if (badge) {
+    badge.style.display = (e && e.detail && e.detail.active) ? 'inline-flex' : 'none';
+  }
+});
