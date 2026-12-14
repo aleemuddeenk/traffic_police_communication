@@ -18,11 +18,11 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
   <!-- App stylesheet -->
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261214b">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261214c">
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v23') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v24') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -788,7 +788,7 @@
       </div>
       <button type="button" id="civLogoutBtn" class="btn-logout" aria-label="Logout civilian account">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-        Logout
+        <span id="civLogoutBtnText">Logout</span>
       </button>
     </header>
 
@@ -801,9 +801,9 @@
             <path d="M9.5 12l2 2 3.5-3.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
-        <div class="civ-standby-kicker">Monitoring Active</div>
-        <div class="civ-safe-title">No ambulance nearby</div>
-        <div class="civ-safe-body">No ambulance alerts in your area right now. Live location sharing is active.</div>
+        <div id="civStandbyKicker" class="civ-standby-kicker">Monitoring Active</div>
+        <div id="civSafeTitle" class="civ-safe-title">No ambulance nearby</div>
+        <div id="civSafeBody" class="civ-safe-body">No ambulance alerts in your area right now. Live location sharing is active.</div>
 
         <div id="civLocationStatus" class="civ-location-pill">
           <span id="civLocationDot" class="status-dot"></span>
@@ -811,6 +811,10 @@
         </div>
 
         <div class="civ-pref-row">
+          <div class="lang-segmented" role="group" aria-label="Dashboard language">
+            <button type="button" id="civLangEnBtn" class="lang-seg-btn active" onclick="setCivilianLanguage('en')">EN</button>
+            <button type="button" id="civLangTaBtn" class="lang-seg-btn" onclick="setCivilianLanguage('ta')">தமிழ்</button>
+          </div>
           <span id="civWakeLockPill" class="wake-pill" style="display:none;">☀️ Screen Awake</span>
           <button type="button" id="civVoiceToggleBtn" class="voice-toggle-pill" aria-pressed="true">🔊 Voice Alerts: On</button>
         </div>
@@ -825,14 +829,14 @@
             </svg>
           </div>
           <div style="text-align:left;">
-            <div class="civ-session-kicker">Active Session</div>
-            <div class="civ-phone-label">Signed in as <strong id="civUserPhoneDisplay">—</strong></div>
+            <div id="civSessionKicker" class="civ-session-kicker">Active Session</div>
+            <div class="civ-phone-label"><span id="civSignedInLabel">Signed in as</span> <strong id="civUserPhoneDisplay">—</strong></div>
           </div>
         </div>
         <div class="civ-session-divider"></div>
         <button type="button" id="civCenterLogoutBtn" class="btn-civ-center-logout">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          Log out
+          <span id="civCenterLogoutText">Log out</span>
         </button>
         <button type="button" id="civBottomLogoutBtn" style="display:none;" aria-hidden="true">Logout</button>
       </div>
@@ -842,22 +846,23 @@
     <div id="civAlertState" class="civ-alert-state" style="display:none;" role="alertdialog" aria-modal="false" aria-label="Ambulance approaching alert">
       <!-- Top Emergency Red Hero Banner -->
       <div class="civ-alert-hero">
-        <div class="siren-sticky-top" style="max-width:440px; margin:0 auto 14px;">
-          <button type="button" class="btn-siren-stop-top" onclick="dismissCivAlert(true)" aria-label="Stop alarm and vibration">
+        <div class="siren-sticky-top" style="max-width:440px; margin:0 auto 14px; display:flex; gap:8px;">
+          <button type="button" class="btn-siren-stop-top" style="flex:1;" onclick="dismissCivAlert(true)" aria-label="Stop alarm and vibration">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
               <line x1="1" y1="1" x2="23" y2="23"/>
             </svg>
-            <span>OK — STOP ALARM</span>
+            <span id="civTopStopText">OK — STOP ALARM</span>
           </button>
+          <button type="button" id="civAlertLangBtn" class="civ-alert-lang-pill" onclick="toggleCivilianLanguage()" aria-label="Switch language">தமிழ்</button>
         </div>
 
-        <div class="civ-alert-kicker">CLEARPATH V2V ALERT</div>
-        <div class="civ-alert-title">AMBULANCE APPROACHING</div>
+        <div id="civAlertKicker" class="civ-alert-kicker">CLEARPATH V2V ALERT</div>
+        <div id="civAlertTitle" class="civ-alert-title">AMBULANCE APPROACHING</div>
 
         <div class="civ-distance-block" aria-live="polite">
           <div id="civDistanceNum" class="civ-distance-num tabular-nums">— m</div>
-          <div class="civ-distance-label">away and approaching</div>
+          <div id="civDistanceLabel" class="civ-distance-label">away and approaching</div>
         </div>
       </div>
 
@@ -865,15 +870,15 @@
       <div class="civ-alert-body">
         <div class="civ-alert-details">
           <div class="civ-detail-row">
-            <span class="civ-detail-label">Direction</span>
+            <span id="civDirLabel" class="civ-detail-label">Direction</span>
             <span id="civAlertDirection" class="civ-detail-val">—</span>
           </div>
           <div class="civ-detail-row">
-            <span class="civ-detail-label">Road</span>
+            <span id="civRoadLabel" class="civ-detail-label">Road</span>
             <span id="civAlertRoad" class="civ-detail-val">—</span>
           </div>
           <div class="civ-detail-row">
-            <span class="civ-detail-label">Status</span>
+            <span id="civStatusDetailLabel" class="civ-detail-label">Status</span>
             <span id="civAlertStatus" class="civ-status-pill-red">● Approaching</span>
           </div>
         </div>
@@ -883,15 +888,15 @@
           ⚠️ <strong>MOVE LEFT AND GIVE WAY SAFELY</strong> — Do not make sudden or unsafe movements.
         </div>
 
-        <div class="civ-safety-notice">
+        <div id="civSafetyNotice" class="civ-safety-notice">
           <strong>Please give way safely.</strong> Stay calm and pull to the side when clear.
         </div>
 
         <!-- Mini-Map Card Frame -->
         <div class="civ-map-card">
           <div class="civ-map-card-header">
-            <span class="civ-map-card-title">Live V2V Proximity</span>
-            <span class="civ-map-card-chip">LIVE TRACKING</span>
+            <span id="civMapTitle" class="civ-map-card-title">Live V2V Proximity</span>
+            <span id="civMapChip" class="civ-map-card-chip">LIVE TRACKING</span>
           </div>
           <div id="civAlertMap" class="civ-alert-map" role="application" aria-label="Alert map showing ambulance location"></div>
         </div>
@@ -925,10 +930,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
-  <script src="/js/audio-siren.js?v=20261214a"></script>
+  <script src="/js/audio-siren.js?v=20261214c"></script>
   <script src="/js/clearpath-app.js?v=20261214b"></script>
   <script src="/js/login-canvas.js?v=20261214a"></script>
   <script src="/js/ui-extras.js?v=20261214a"></script>
-  <script src="/js/civilian-app.js?v=20261214b"></script>
+  <script src="/js/civilian-app.js?v=20261214c"></script>
 </body>
 </html>

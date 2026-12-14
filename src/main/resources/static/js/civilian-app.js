@@ -26,6 +26,94 @@ let civMyLon       = null;
 let civActiveAlert = null;    // current alert payload
 let civDismissedAlertIds = new Set();
 let civAlertExpireTimer  = null;
+let civLang = (function () {
+  try { return localStorage.getItem('clearpath_civ_lang') === 'ta' ? 'ta' : 'en'; } catch (e) { return 'en'; }
+})();
+let civWsOnlineState = false;
+
+const CIV_I18N = {
+  en: {
+    logout: 'Logout',
+    logOut: 'Log out',
+    connecting: 'Connecting…',
+    live: 'Live',
+    reconnecting: 'Reconnecting…',
+    monitoringActive: 'Monitoring Active',
+    noAmbNearby: 'No ambulance nearby',
+    noAmbBody: 'No ambulance alerts in your area right now. Live location sharing is active.',
+    locating: 'Locating you…',
+    allowLocation: 'Please allow location access to continue',
+    sharingPrefix: 'Sharing — ',
+    wakeAwake: '☀️ Screen Awake',
+    voiceOn: '🔊 Voice Alerts: On',
+    voiceMuted: '🔇 Voice Alerts: Muted',
+    voiceSample: 'Voice alerts enabled. You will hear spoken ambulance warnings.',
+    activeSession: 'Active Session',
+    signedInAs: 'Signed in as',
+    stopAlarmTop: 'OK — STOP ALARM',
+    alertKicker: 'CLEARPATH V2V ALERT',
+    alertTitle: 'AMBULANCE APPROACHING',
+    distanceLabel: 'away and approaching',
+    dirLabel: 'Direction',
+    roadLabel: 'Road',
+    statusLabel: 'Status',
+    approaching: '● Approaching',
+    giveWayHtml: '⚠️ <strong>MOVE LEFT AND GIVE WAY SAFELY</strong> — Do not make sudden or unsafe movements.',
+    safetyHtml: '<strong>Please give way safely.</strong> Stay calm and pull to the side when clear.',
+    mapTitle: 'Live V2V Proximity',
+    mapChip: 'LIVE TRACKING',
+    dismissBtn: "✓ OK — I'VE GIVEN WAY (STOP ALARM)",
+    switchAlertBtn: 'தமிழ்',
+    dirFrom: (d) => 'From ' + d,
+    formatDist: (m) => m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'
+  },
+  ta: {
+    logout: 'வெளியேறு',
+    logOut: 'வெளியேறு',
+    connecting: 'இணைக்கிறது…',
+    live: 'நேரலை',
+    reconnecting: 'மீண்டும் இணைக்கிறது…',
+    monitoringActive: 'கண்காணிப்பு செயல்பாட்டில்',
+    noAmbNearby: 'அருகில் ஆம்புலன்ஸ் இல்லை',
+    noAmbBody: 'தற்போது உங்கள் பகுதியில் ஆம்புலன்ஸ் எச்சரிக்கைகள் இல்லை. நேரலை இருப்பிடப் பகிர்வு இயக்கத்தில் உள்ளது.',
+    locating: 'உங்கள் இருப்பிடம் கண்டறியப்படுகிறது…',
+    allowLocation: 'தொடர இருப்பிட அனுமதியை வழங்கவும்',
+    sharingPrefix: 'பகிர்வு — ',
+    wakeAwake: '☀️ திரை விழிப்பில்',
+    voiceOn: '🔊 குரல் எச்சரிக்கை: இயக்கம்',
+    voiceMuted: '🔇 குரல் எச்சரிக்கை: அமைதி',
+    voiceSample: 'குரல் எச்சரிக்கைகள் இயக்கப்பட்டுள்ளன. ஆம்புலன்ஸ் வரும்போது தமிழில் அறிவிக்கப்படும்.',
+    activeSession: 'செயலில் உள்ள அமர்வு',
+    signedInAs: 'உள்நுழைந்த கணக்கு',
+    stopAlarmTop: 'சரி — அலாரத்தை நிறுத்து',
+    alertKicker: 'கிளியர்பாத் அவசர எச்சரிக்கை',
+    alertTitle: 'ஆம்புலன்ஸ் வருகிறது',
+    distanceLabel: 'தொலைவில் நெருங்குகிறது',
+    dirLabel: 'திசை',
+    roadLabel: 'சாலை',
+    statusLabel: 'நிலை',
+    approaching: '● நெருங்குகிறது',
+    giveWayHtml: '⚠️ <strong>இடதுபுறம் ஒதுங்கி பாதுகாப்பாக வழி விடுங்கள்</strong> — அவசரமாகவோ ஆபத்தான முறையிலோ திருப்ப வேண்டாம்.',
+    safetyHtml: '<strong>பாதுகாப்பாக வழி விடுங்கள்.</strong> பதற்றமின்றி பாதை தெளிவானதும் ஓரமாக நிறுத்தவும்.',
+    mapTitle: 'நேரலை தொலைவு வரைபடம்',
+    mapChip: 'நேரலை',
+    dismissBtn: '✓ சரி — வழி விட்டுவிட்டேன் (நிறுத்து)',
+    switchAlertBtn: 'EN',
+    dirFrom: (d) => {
+      const m = {
+        north: 'வடக்கிலிருந்து', south: 'தெற்கிலிருந்து', east: 'கிழக்கிலிருந்து', west: 'மேற்கிலிருந்து',
+        northeast: 'வடகிழக்கிலிருந்து', northwest: 'வடமேற்கிலிருந்து',
+        southeast: 'தென்கிழக்கிலிருந்து', southwest: 'தென்மேற்கிலிருந்து'
+      };
+      return m[String(d || '').trim().toLowerCase()] || (d || 'அருகில்');
+    },
+    formatDist: (m) => m >= 1000 ? (m / 1000).toFixed(1) + ' கி.மீ' : m + ' மீ'
+  }
+};
+
+function civT() {
+  return CIV_I18N[civLang === 'ta' ? 'ta' : 'en'];
+}
 
 /* ──────────────────────────────────────────────────────────────
    SCREEN NAVIGATION  (global — called from onclick / police code)
@@ -516,7 +604,8 @@ function civGoBackToPhone() {
 function launchCivilianDash() {
   hideAllScreens();
   show('civilianDashScreen');
-  updateCivStatus('Connecting…', false);
+  applyCivilianLanguage();
+  updateCivStatus(civT().connecting, false);
 
   // Connect WebSocket
   connectCivilianWs();
@@ -545,10 +634,16 @@ function launchCivilianDash() {
 }
 
 function updateCivStatus(text, online) {
+  civWsOnlineState = Boolean(online);
   const chip = document.getElementById('civStatusChip');
   const dot  = chip?.querySelector('.status-dot');
   const txt  = document.getElementById('civStatusText');
-  if (txt) txt.textContent = text;
+  if (txt) {
+    if (text === 'Connecting…') txt.textContent = civT().connecting;
+    else if (text === 'Live') txt.textContent = civT().live;
+    else if (text === 'Reconnecting…') txt.textContent = civT().reconnecting;
+    else txt.textContent = text;
+  }
   if (dot) {
     dot.style.background = online ? '#16a34a' : '#94a3b8';
   }
@@ -727,8 +822,7 @@ function showCivAlert(payload) {
 
   // Distance
   const metres = payload.distance != null ? payload.distance : Math.round((payload.distanceKm || 0) * 1000);
-  document.getElementById('civDistanceNum').textContent =
-    metres >= 1000 ? (metres / 1000).toFixed(1) + ' km' : metres + ' m';
+  document.getElementById('civDistanceNum').textContent = civT().formatDist(metres);
 
   // "Move left and give way" prompt within short distance (<= 1 km / 1000 m)
   const giveWayPrompt = document.getElementById('civGiveWayPrompt');
@@ -739,9 +833,9 @@ function showCivAlert(payload) {
   // Direction (from, not to)
   const travelDir = payload.direction || payload.compassDirection;
   const fromDir = payload.approachingFrom || oppositeDirection(travelDir);
-  document.getElementById('civAlertDirection').textContent = 'From ' + fromDir;
+  document.getElementById('civAlertDirection').textContent = civT().dirFrom(fromDir);
   document.getElementById('civAlertRoad').textContent = payload.roadName || '—';
-  document.getElementById('civAlertStatus').textContent = 'Approaching';
+  document.getElementById('civAlertStatus').textContent = civT().approaching;
 
   // Map
   const ambLat = payload.ambulanceLat != null ? payload.ambulanceLat : payload.latitude;
@@ -833,7 +927,7 @@ function startCivilianLocation() {
   const locDot = document.getElementById('civLocationDot');
 
   if (!navigator.geolocation) {
-    if (locText) locText.textContent = 'Please allow location access to continue';
+    if (locText) locText.textContent = civT().allowLocation;
     if (locDot) locDot.style.background = '#ef4444';
     return;
   }
@@ -846,7 +940,7 @@ function startCivilianLocation() {
       civMyLon = pos.coords.longitude;
       if (locDot) locDot.style.background = '#16a34a';
       if (locText) {
-        locText.textContent = 'Sharing — ' + civMyLat.toFixed(4) + ', ' + civMyLon.toFixed(4);
+        locText.textContent = civT().sharingPrefix + civMyLat.toFixed(4) + ', ' + civMyLon.toFixed(4);
       }
 
       sendCivLocation(civMyLat, civMyLon, pos.coords.heading, pos.coords.speed);
@@ -859,7 +953,7 @@ function startCivilianLocation() {
     err => {
       if (locDot) locDot.style.background = '#ef4444';
       if (locText) {
-        locText.textContent = 'Please allow location access to continue';
+        locText.textContent = civT().allowLocation;
       }
     },
     opts
@@ -1003,19 +1097,104 @@ function setBtn(id, label, disabled) {
   btn.disabled = disabled;
 }
 
+function syncCivilianVoiceUi() {
+  const voiceBtn = document.getElementById('civVoiceToggleBtn');
+  if (!voiceBtn || !window.clearPathVoice) return;
+  if (!window.clearPathVoice.isSupported()) {
+    voiceBtn.style.display = 'none';
+    return;
+  }
+  const enabled = window.clearPathVoice.isEnabled();
+  voiceBtn.textContent = enabled ? civT().voiceOn : civT().voiceMuted;
+  voiceBtn.classList.toggle('muted', !enabled);
+  voiceBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+}
+
+function applyCivilianLanguage() {
+  const t = civT();
+  const enBtn = document.getElementById('civLangEnBtn');
+  const taBtn = document.getElementById('civLangTaBtn');
+  if (enBtn) enBtn.classList.toggle('active', civLang === 'en');
+  if (taBtn) taBtn.classList.toggle('active', civLang === 'ta');
+
+  const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  const setHtml = (id, val) => { const el = document.getElementById(id); if (el) el.innerHTML = val; };
+
+  setText('civLogoutBtnText', t.logout);
+  setText('civCenterLogoutText', t.logOut);
+  setText('civStandbyKicker', t.monitoringActive);
+  setText('civSafeTitle', t.noAmbNearby);
+  setText('civSafeBody', t.noAmbBody);
+  setText('civWakeLockPill', t.wakeAwake);
+  setText('civSessionKicker', t.activeSession);
+  setText('civSignedInLabel', t.signedInAs);
+  setText('civTopStopText', t.stopAlarmTop);
+  setText('civAlertKicker', t.alertKicker);
+  setText('civAlertTitle', t.alertTitle);
+  setText('civDistanceLabel', t.distanceLabel);
+  setText('civDirLabel', t.dirLabel);
+  setText('civRoadLabel', t.roadLabel);
+  setText('civStatusDetailLabel', t.statusLabel);
+  setText('civAlertStatus', t.approaching);
+  setHtml('civGiveWayPrompt', t.giveWayHtml);
+  setHtml('civSafetyNotice', t.safetyHtml);
+  setText('civMapTitle', t.mapTitle);
+  setText('civMapChip', t.mapChip);
+  setText('civDismissAlertBtn', t.dismissBtn);
+  setText('civAlertLangBtn', t.switchAlertBtn);
+
+  const locEl = document.getElementById('civLocationText');
+  if (locEl) {
+    if (civMyLat && civMyLon) {
+      locEl.textContent = t.sharingPrefix + civMyLat.toFixed(4) + ', ' + civMyLon.toFixed(4);
+    } else if (!navigator.geolocation) {
+      locEl.textContent = t.allowLocation;
+    } else {
+      locEl.textContent = t.locating;
+    }
+  }
+
+  const statusTxt = document.getElementById('civStatusText');
+  if (statusTxt) {
+    statusTxt.textContent = civWsOnlineState ? t.live : t.connecting;
+  }
+
+  syncCivilianVoiceUi();
+
+  if (civActiveAlert) {
+    const metres = civActiveAlert.distance != null
+      ? civActiveAlert.distance
+      : Math.round((civActiveAlert.distanceKm || 0) * 1000);
+    const travelDir = civActiveAlert.direction || civActiveAlert.compassDirection;
+    const fromDir = civActiveAlert.approachingFrom || oppositeDirection(travelDir);
+    setText('civDistanceNum', t.formatDist(metres));
+    setText('civAlertDirection', t.dirFrom(fromDir));
+    if (window.speakCivilianAmbulanceAlert && window.clearPathVoice && window.clearPathVoice.isActive) {
+      window.clearPathVoice.stop();
+      window.speakCivilianAmbulanceAlert(fromDir, metres, civActiveAlert.roadName);
+    }
+  }
+}
+
+function setCivilianLanguage(lang) {
+  civLang = lang === 'ta' ? 'ta' : 'en';
+  if (window.clearPathVoice) {
+    window.clearPathVoice.setLanguage(civLang);
+  } else {
+    try { localStorage.setItem('clearpath_civ_lang', civLang); } catch (e) {}
+  }
+  applyCivilianLanguage();
+}
+
+function toggleCivilianLanguage() {
+  setCivilianLanguage(civLang === 'ta' ? 'en' : 'ta');
+}
+
+window.setCivilianLanguage = setCivilianLanguage;
+window.toggleCivilianLanguage = toggleCivilianLanguage;
+
 function initCivilianVoiceAndWakeLockUi() {
   const voiceBtn = document.getElementById('civVoiceToggleBtn');
-  const syncVoiceUi = () => {
-    if (!voiceBtn || !window.clearPathVoice) return;
-    if (!window.clearPathVoice.isSupported()) {
-      voiceBtn.style.display = 'none';
-      return;
-    }
-    const enabled = window.clearPathVoice.isEnabled();
-    voiceBtn.textContent = enabled ? '🔊 Voice Alerts: On' : '🔇 Voice Alerts: Muted';
-    voiceBtn.classList.toggle('muted', !enabled);
-    voiceBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
-  };
 
   if (voiceBtn && !voiceBtn.dataset.boundVoice) {
     voiceBtn.dataset.boundVoice = '1';
@@ -1023,14 +1202,14 @@ function initCivilianVoiceAndWakeLockUi() {
       if (!window.clearPathVoice) return;
       const next = !window.clearPathVoice.isEnabled();
       window.clearPathVoice.setEnabled(next);
-      syncVoiceUi();
+      syncCivilianVoiceUi();
       if (next) {
         window.clearPathVoice.warmUp();
-        window.clearPathVoice.speakOnce('Voice alerts enabled. You will hear spoken ambulance warnings.');
+        window.clearPathVoice.speakOnce(civT().voiceSample, civLang);
       }
     };
   }
-  syncVoiceUi();
+  applyCivilianLanguage();
 
   const wakePill = document.getElementById('civWakeLockPill');
   const syncWakeUi = (active) => {

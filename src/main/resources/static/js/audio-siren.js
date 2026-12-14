@@ -186,6 +186,22 @@ class VoiceAlertManager {
     }
   }
 
+  getLanguage() {
+    try {
+      return localStorage.getItem('clearpath_civ_lang') === 'ta' ? 'ta' : 'en';
+    } catch (e) {
+      return 'en';
+    }
+  }
+
+  setLanguage(lang) {
+    const normalized = lang === 'ta' ? 'ta' : 'en';
+    try {
+      localStorage.setItem('clearpath_civ_lang', normalized);
+    } catch (e) {}
+    return normalized;
+  }
+
   setEnabled(enabled) {
     try {
       localStorage.setItem('clearpath_voice_alerts', enabled ? 'on' : 'off');
@@ -200,19 +216,23 @@ class VoiceAlertManager {
     } catch (e) {}
   }
 
-  speakOnce(text) {
+  speakOnce(text, langOverride = null) {
     if (!this.isSupported() || !this.isEnabled() || !text) return;
     try {
       window.speechSynthesis.cancel();
+      const lang = langOverride === 'ta' || (langOverride === null && this.getLanguage() === 'ta') ? 'ta' : 'en';
       const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'en-IN';
-      utter.rate = 1.02;
-      utter.pitch = 1.05;
+      utter.lang = lang === 'ta' ? 'ta-IN' : 'en-IN';
+      utter.rate = lang === 'ta' ? 0.96 : 1.02;
+      utter.pitch = 1.04;
       utter.volume = 1.0;
 
       const voices = window.speechSynthesis.getVoices() || [];
-      const preferred = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en-in'))
-        || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en'));
+      const preferred = lang === 'ta'
+        ? (voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ta-in'))
+          || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ta')))
+        : (voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en-in'))
+          || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en')));
       if (preferred) utter.voice = preferred;
 
       utter.onstart = () => {
@@ -360,14 +380,40 @@ window.ClearPathWakeLock = new WakeLockManager();
 
 window.speakCivilianAmbulanceAlert = function(fromDir, metres, roadName) {
   if (!window.clearPathVoice) return;
-  const distText = metres >= 1000
-    ? `${(metres / 1000).toFixed(1)} kilometres`
-    : `${Math.max(10, Math.round(metres))} metres`;
-  const dirPhrase = fromDir ? `from the ${String(fromDir).toLowerCase()}` : 'nearby';
-  const roadPhrase = roadName ? ` along ${roadName}` : '';
-  const msg = metres <= 1000
-    ? `Emergency ambulance ${distText} away, approaching ${dirPhrase}${roadPhrase}. Move left and give way safely.`
-    : `Ambulance approaching ${dirPhrase}, ${distText} away${roadPhrase}. Prepare to give way.`;
+  const lang = window.clearPathVoice.getLanguage();
+  let msg;
+
+  if (lang === 'ta') {
+    const dirMapTa = {
+      north: 'வடக்கிலிருந்து',
+      south: 'தெற்கிலிருந்து',
+      east: 'கிழக்கிலிருந்து',
+      west: 'மேற்கிலிருந்து',
+      northeast: 'வடகிழக்கிலிருந்து',
+      northwest: 'வடமேற்கிலிருந்து',
+      southeast: 'தென்கிழக்கிலிருந்து',
+      southwest: 'தென்மேற்கிலிருந்து'
+    };
+    const key = fromDir ? String(fromDir).trim().toLowerCase() : '';
+    const dirTa = dirMapTa[key] || 'அருகில்';
+    const distTa = metres >= 1000
+      ? `${(metres / 1000).toFixed(1)} கிலோமீட்டர்`
+      : `${Math.max(10, Math.round(metres))} மீட்டர்`;
+    const roadTa = roadName ? ` ${roadName} வழியாக` : '';
+    msg = metres <= 1000
+      ? `அவசர ஆம்புலன்ஸ் ${distTa} தொலைவில் ${dirTa}${roadTa} வருகிறது. இடதுபுறம் ஒதுங்கி பாதுகாப்பாக வழி விடுங்கள்.`
+      : `ஆம்புலன்ஸ் ${dirTa} ${distTa} தொலைவில்${roadTa} நெருங்குகிறது. வழி விடத் தயாராக இருங்கள்.`;
+  } else {
+    const distText = metres >= 1000
+      ? `${(metres / 1000).toFixed(1)} kilometres`
+      : `${Math.max(10, Math.round(metres))} metres`;
+    const dirPhrase = fromDir ? `from the ${String(fromDir).toLowerCase()}` : 'nearby';
+    const roadPhrase = roadName ? ` along ${roadName}` : '';
+    msg = metres <= 1000
+      ? `Emergency ambulance ${distText} away, approaching ${dirPhrase}${roadPhrase}. Move left and give way safely.`
+      : `Ambulance approaching ${dirPhrase}, ${distText} away${roadPhrase}. Prepare to give way.`;
+  }
+
   if (window.clearPathVoice.isActive) {
     window.clearPathVoice.updateMessage(msg);
   } else {
