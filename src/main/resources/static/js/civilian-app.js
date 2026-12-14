@@ -24,7 +24,8 @@ let civMeMarker    = null;
 let civMyLat       = null;
 let civMyLon       = null;
 let civActiveAlert = null;    // current alert payload
-let civDismissedAlertId = null;
+let civDismissedAlertIds = new Set();
+let civAlertExpireTimer  = null;
 
 /* ──────────────────────────────────────────────────────────────
    SCREEN NAVIGATION  (global — called from onclick / police code)
@@ -668,16 +669,16 @@ async function pollCivilianActiveAlerts() {
     }
     if (!res.ok) return;
     const alerts = await res.json();
-    if (Array.isArray(alerts) && alerts.length > 0) {
-      const topAlert = alerts[0];
-      if (!civDismissedAlertId || topAlert.alertId !== civDismissedAlertId) {
-        showCivAlert(topAlert);
-      }
-    } else {
-      civDismissedAlertId = null;
-      if (civActiveAlert) {
-        dismissCivAlert(false);
-      }
+    const nowMs = Date.now();
+    const validAlerts = Array.isArray(alerts)
+      ? alerts.filter(a => !(a.expiresAt && Date.parse(a.expiresAt) <= nowMs))
+      : [];
+    const nextAlert = validAlerts.find(a => !a.alertId || !civDismissedAlertIds.has(a.alertId));
+
+    if (nextAlert) {
+      showCivAlert(nextAlert);
+    } else if (civActiveAlert) {
+      dismissCivAlert(false);
     }
   } catch (e) { /* ignore transient network error */ }
 }
@@ -695,8 +696,30 @@ function onCivilianAlert(frame) {
 
 /* ── Alert display ──────────────────────────────────────────── */
 function showCivAlert(payload) {
+  if (!payload) return;
+  if (payload.alertId && civDismissedAlertIds.has(payload.alertId)) return;
+  if (payload.expiresAt && Date.parse(payload.expiresAt) <= Date.now()) {
+    dismissCivAlert(false);
+    return;
+  }
+
   const isSameAlert = civActiveAlert && civActiveAlert.alertId && payload.alertId && civActiveAlert.alertId === payload.alertId;
   civActiveAlert = payload;
+
+  if (civAlertExpireTimer) {
+    clearTimeout(civAlertExpireTimer);
+    civAlertExpireTimer = null;
+  }
+  let remainingMs = 60000;
+  if (payload.expiresAt) {
+    const parsedExp = Date.parse(payload.expiresAt);
+    if (!Number.isNaN(parsedExp)) {
+      remainingMs = Math.max(500, Math.min(60000, parsedExp - Date.now()));
+    }
+  }
+  civAlertExpireTimer = setTimeout(() => {
+    dismissCivAlert(false);
+  }, remainingMs);
 
   // Switch panels
   document.getElementById('civSafeState').style.display   = 'none';
@@ -741,8 +764,12 @@ function showCivAlert(payload) {
 }
 
 function dismissCivAlert(userInitiated = false) {
+  if (civAlertExpireTimer) {
+    clearTimeout(civAlertExpireTimer);
+    civAlertExpireTimer = null;
+  }
   if (userInitiated && civActiveAlert && civActiveAlert.alertId) {
-    civDismissedAlertId = civActiveAlert.alertId;
+    civDismissedAlertIds.add(civActiveAlert.alertId);
   }
   civActiveAlert = null;
   const alertState = document.getElementById('civAlertState');
@@ -926,7 +953,8 @@ function civilianLogout(stayOnCivilianLogin = false) {
   localStorage.removeItem('clearpath_refresh_token');
   localStorage.removeItem('clearpath_civ_profile');
   localStorage.removeItem('clearpath_civ_phone');
-  civToken = civProfile = civStompClient = civActiveAlert = civDismissedAlertId = null;
+  civToken = civProfile = civStompClient = civActiveAlert = null;
+  civDismissedAlertIds.clear();
   dismissCivAlert(false);
   if (stayOnCivilianLogin === true) {
     showCivilianLogin();

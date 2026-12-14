@@ -10,6 +10,7 @@ public class SpatialMathService {
 
     public static final double EARTH_RADIUS_KM = 6371.0088;
     public static final double MAX_TARGET_RADIUS_KM = 5.0;
+    public static final double CIVILIAN_TARGET_RADIUS_KM = 1.5;
     public static final double PROXIMITY_OVERRIDE_KM = 0.2; // 200 meters
     public static final double MAX_FORWARD_ANGLE_DEG = 60.0; // +/- 60 degrees
 
@@ -88,24 +89,33 @@ public class SpatialMathService {
      */
     public TargetCheckResult evaluateTarget(double ambulanceLat, double ambulanceLon, double ambulanceHeading,
                                             double officerLat, double officerLon) {
-        double distanceKm = calculateDistanceKm(ambulanceLat, ambulanceLon, officerLat, officerLon);
+        return evaluateTarget(ambulanceLat, ambulanceLon, ambulanceHeading, officerLat, officerLon, MAX_TARGET_RADIUS_KM);
+    }
 
-        if (distanceKm > MAX_TARGET_RADIUS_KM) {
-            return new TargetCheckResult(false, distanceKm, 0.0, 0.0, "Out of 5 km radius");
+    /**
+     * Checks if a target recipient (police or civilian) is "ahead" of the ambulance within a specific radius limit.
+     */
+    public TargetCheckResult evaluateTarget(double ambulanceLat, double ambulanceLon, double ambulanceHeading,
+                                            double targetLat, double targetLon, double maxRadiusKm) {
+        double distanceKm = calculateDistanceKm(ambulanceLat, ambulanceLon, targetLat, targetLon);
+
+        if (distanceKm > maxRadiusKm) {
+            return new TargetCheckResult(false, distanceKm, 0.0, 0.0,
+                    String.format(Locale.ROOT, "Out of %.1f km radius", maxRadiusKm));
         }
 
         // Close proximity safety: within 200 meters, always alert
         if (distanceKm <= PROXIMITY_OVERRIDE_KM) {
-            double bearing = calculateBearing(ambulanceLat, ambulanceLon, officerLat, officerLon);
+            double bearing = calculateBearing(ambulanceLat, ambulanceLon, targetLat, targetLon);
             double angleDiff = calculateAngularDifference(ambulanceHeading, bearing);
             return new TargetCheckResult(true, distanceKm, bearing, angleDiff, "Within 200m safety proximity zone");
         }
 
-        double bearing = calculateBearing(ambulanceLat, ambulanceLon, officerLat, officerLon);
+        double bearing = calculateBearing(ambulanceLat, ambulanceLon, targetLat, targetLon);
         double angleDiff = calculateAngularDifference(ambulanceHeading, bearing);
 
         boolean isAhead = angleDiff <= MAX_FORWARD_ANGLE_DEG;
-        String reason = isAhead ? "Within +/- 60 deg forward cone" : "Officer is behind ambulance trajectory";
+        String reason = isAhead ? "Within +/- 60 deg forward cone" : "Target is behind ambulance trajectory";
 
         return new TargetCheckResult(isAhead, distanceKm, bearing, angleDiff, reason);
     }

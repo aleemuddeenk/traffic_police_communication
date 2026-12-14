@@ -2,9 +2,12 @@ package com.clearpath;
 
 import com.clearpath.dto.CreateAlertRequest;
 import com.clearpath.dto.LocationPingDto;
+import com.clearpath.model.AmbulanceAlert;
 import com.clearpath.model.Civilian;
 import com.clearpath.model.Officer;
+import com.clearpath.model.enums.AlertStatus;
 import com.clearpath.model.enums.DutyStatus;
+import com.clearpath.repository.AmbulanceAlertRepository;
 import com.clearpath.repository.OfficerRepository;
 import com.clearpath.service.AlertService;
 import com.clearpath.service.CivilianLookupService;
@@ -34,6 +37,9 @@ class ClearPathApplicationTests {
 
     @Autowired
     private CivilianLookupService civilianLookupService;
+
+    @Autowired
+    private AmbulanceAlertRepository ambulanceAlertRepository;
 
     @Test
     @DisplayName("Context loads and verified sample officers are seeded")
@@ -137,5 +143,53 @@ class ClearPathApplicationTests {
         civAhead.setLastLoginAt(java.time.Instant.now().plusSeconds(5));
         assertTrue(alertService.getActiveAlertsForCivilian(civAhead).isEmpty(),
                 "Alerts created before civilian login must not notify upon fresh login");
+    }
+
+    @Test
+    @DisplayName("Civilian limit is 1.5 km and alerts expire after 1 minute for everyone")
+    void testCivilian1500mLimitAndOneMinuteExpiry() {
+        Officer sender = officerRepository.findByOfficerId("POLICE-103").orElseThrow();
+        dutyService.startDuty(sender);
+        locationService.recordLocation(sender, new LocationPingDto(13.2000, 80.2000, 0.0, 0.0));
+
+        // Civilian 2.2 km directly North (> 1.5 km limit) must NOT be alerted
+        Civilian civFar = civilianLookupService.findOrProvisionCivilian(
+                "civ-far@example.com", "civ-far@example.com", null, null);
+        civFar.setLastLoginAt(java.time.Instant.now().minusSeconds(10));
+        locationService.recordCivilianLocation(civFar, new LocationPingDto(13.2200, 80.2000, 0.0, 0.0));
+
+        // Civilian 1.1 km directly North (<= 1.5 km limit) MUST be alerted
+        Civilian civNear = civilianLookupService.findOrProvisionCivilian(
+                "civ-near@example.com", "civ-near@example.com", null, null);
+        civNear.setLastLoginAt(java.time.Instant.now().minusSeconds(10));
+        locationService.recordCivilianLocation(civNear, new LocationPingDto(13.2100, 80.2000, 0.0, 0.0));
+
+        var response = alertService.triggerAlert(sender, new CreateAlertRequest(
+                13.2000, 80.2000, null, "N", "Emergency Ambulance", null
+        ));
+
+        // Alert expiresAt should be roughly 60 seconds after createdAt
+        long ttlSeconds = java.time.Duration.between(response.createdAt(), response.expiresAt()).getSeconds();
+        assertTrue(ttlSeconds >= 59 && ttlSeconds <= 61, "Expected 60s TTL, got: " + ttlSeconds);
+
+        assertTrue(alertService.getActiveAlertsForCivilian(civFar).isEmpty(),
+                "Civilian beyond 1.5 km must NOT see active alerts");
+        assertTrue(alertService.getActiveAlertsForCivilian(civNear).stream()
+                        .anyMatch(a -> a.alertId().equals(response.alertId())),
+                "Civilian within 1.5 km must see the active alert");
+
+        // Force alert past 1 minute expiry and verify it disappears for both civilians and police
+        AmbulanceAlert saved = ambulanceAlertRepository.findById(response.alertId()).orElseThrow();
+        saved.setExpiresAt(java.time.Instant.now().minusSeconds(1));
+        ambulanceAlertRepository.save(saved);
+
+        assertTrue(alertService.getActiveAlertsForCivilian(civNear).isEmpty(),
+                "Expired alert (>1 min) must not reflect on civilians");
+        assertTrue(alertService.getActiveAlertsForOfficer(sender).isEmpty(),
+                "Expired alert (>1 min) must not reflect on police");
+
+        alertService.expireOldAlerts();
+        assertEquals(AlertStatus.EXPIRED,
+                ambulanceAlertRepository.findById(response.alertId()).orElseThrow().getStatus());
     }
 }

@@ -1214,6 +1214,10 @@ function animateCountUp(target) {
 
 /* ── Incoming alert & Alarm Controls ────────────────────────── */
 function stopAlarmImmediately() {
+  if (AppState._incomingExpireTimer) {
+    clearTimeout(AppState._incomingExpireTimer);
+    AppState._incomingExpireTimer = null;
+  }
   if (window.stopAmbulanceAlarm) {
     window.stopAmbulanceAlarm();
   } else if (window.ambulanceSiren) {
@@ -1242,7 +1246,25 @@ function handleQuickStopAlert() {
 }
 
 function handleIncomingEmergencyAlert(alert) {
+  if (alert && alert.expiresAt && Date.parse(alert.expiresAt) <= Date.now()) {
+    return;
+  }
   AppState.currentIncomingAlert = alert;
+
+  if (AppState._incomingExpireTimer) {
+    clearTimeout(AppState._incomingExpireTimer);
+  }
+  let remainingMs = 60000;
+  if (alert && alert.expiresAt) {
+    const parsedExp = Date.parse(alert.expiresAt);
+    if (!Number.isNaN(parsedExp)) {
+      remainingMs = Math.max(500, Math.min(60000, parsedExp - Date.now()));
+    }
+  }
+  AppState._incomingExpireTimer = setTimeout(() => {
+    AppState.currentIncomingAlert = null;
+    stopAlarmImmediately();
+  }, remainingMs);
 
   // Show the full-screen receiver overlay immediately (override any inline display:none)
   const overlay = document.getElementById('sirenAlertOverlay');
@@ -1470,8 +1492,12 @@ async function checkActiveAlerts() {
     });
     if (res.ok) {
       const list = await res.json();
-      if (list.length > 0) {
-        const first = list[0];
+      const nowMs = Date.now();
+      const valid = Array.isArray(list)
+        ? list.filter(a => !(a.expiresAt && Date.parse(a.expiresAt) <= nowMs))
+        : [];
+      if (valid.length > 0) {
+        const first = valid[0];
         if (first.sender.id === AppState.officer.id) {
           AppState.activeSenderAlertId = first.alertId;
           const roadEl = document.getElementById('senderRoadLabel');
