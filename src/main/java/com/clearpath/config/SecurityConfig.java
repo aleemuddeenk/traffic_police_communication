@@ -52,8 +52,8 @@ public class SecurityConfig {
                     "/favicon.ico",
                     "/favicon.svg"
                 ).permitAll()
-                // Public auth endpoints (police + civilian OTP)
-                .requestMatchers("/api/auth/**").permitAll()
+                // Public auth & health endpoints (police + civilian OTP + keep-warm ping)
+                .requestMatchers("/api/auth/**", "/api/health").permitAll()
                 // WebSocket connection handshakes
                 .requestMatchers("/ws/**", "/ws-direct/**").permitAll()
                 // Ambulance reporting, editing, and alert dispatch strictly restricted to Police

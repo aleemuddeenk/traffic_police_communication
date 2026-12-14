@@ -227,4 +227,13 @@ class ResendAndSupabaseAuthTest {
             server.stop(0);
         }
     }
+
+    @Test
+    @DisplayName("Public /api/health returns UP without authentication for keep-warm pings")
+    void testPublicHealthEndpoint() throws Exception {
+        mockMvc.perform(get("/api/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.service").value("clearpath"));
+    }
 }

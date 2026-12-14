@@ -1,0 +1,10 @@
+name = "clearpath-keep-warm"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+RENDER_HEALTH_URL = "https://clearpath-m8dk.onrender.com/api/health"
+
+# Ping Render every 10 minutes so the free instance stays awake (sleeps at 15 min idle)
+[triggers]
+crons = ["*/10 * * * *"]

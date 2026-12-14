@@ -55,6 +55,18 @@ public class AuthController {
     }
 
     /**
+     * Lightweight public health check for Cloudflare Keep-Warm Cron & Render monitors.
+     */
+    @GetMapping("/health")
+    public ResponseEntity<Map<String, Object>> health() {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("status", "UP");
+        body.put("service", "clearpath");
+        body.put("timestamp", java.time.Instant.now().toString());
+        return ResponseEntity.ok(body);
+    }
+
+    /**
      * Public client configuration endpoint (publishable keys only, never secret keys).
      */
     @GetMapping("/auth/config")
