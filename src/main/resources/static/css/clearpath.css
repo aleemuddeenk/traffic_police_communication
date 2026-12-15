@@ -973,6 +973,26 @@ button, input, select { font-family: var(--font-sans); }
 }
 .sender-roads-line { font-size: 0.82rem; color: var(--ink-2); }
 .sender-roads-val { font-weight: 600; color: var(--ink); }
+.corridor-stats-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--fill-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 9px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.corridor-stats-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+  flex-shrink: 0;
+}
 
 .btn-passed {
   width: 100%;

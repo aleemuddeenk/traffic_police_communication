@@ -18,6 +18,9 @@ const AppState = {
   ambulanceMarker: null,
   routeLine: null,
   routeHaloLine: null,
+  corridorCone: null,
+  civilianZoneCone: null,
+  statsInterval: null,
   stompClient: null,
   wsReconnectTimer: null,
   pingInterval: null,
@@ -328,6 +331,7 @@ async function setOfficerProfile(profile) {
     initMap();
     connectWebSocket();
     startLocationTracking();
+    startCorridorStatsPolling();
     checkActiveAlerts();
   } else {
     showScreen('homeScreen');
@@ -698,6 +702,7 @@ async function handleConfirmPoliceLocation() {
 
     connectWebSocket();
     startLocationTracking();
+    startCorridorStatsPolling();
     checkActiveAlerts();
     if (window.ClearPathWakeLock) window.ClearPathWakeLock.acquire('police');
 
@@ -843,6 +848,10 @@ function stopLocationWatchSafely() {
     clearInterval(AppState.pingInterval);
     AppState.pingInterval = null;
   }
+  if (AppState.statsInterval) {
+    clearInterval(AppState.statsInterval);
+    AppState.statsInterval = null;
+  }
   if (AppState.watchId != null && navigator.geolocation) {
     try {
       navigator.geolocation.clearWatch(AppState.watchId);
@@ -911,6 +920,8 @@ function handleLogout() {
     AppState.ambulanceMarker = null;
     AppState.routeLine = null;
     AppState.routeHaloLine = null;
+    AppState.corridorCone = null;
+    AppState.civilianZoneCone = null;
   }
   stopLocationWatchSafely();
   disconnectWebSocketSafely();
@@ -1094,6 +1105,7 @@ function subscribeToAlertUpdates(alertId) {
         AppState.ambulanceMarker = null;
       }
       clearOfficerRouteLine();
+      clearCorridorCone();
       showToast('Ambulance alert cleared. Traffic flow normal.');
     } else if (data.type === 'AMBULANCE_MOVED') {
       const roadEl = document.getElementById('senderRoadLabel');
@@ -1105,6 +1117,10 @@ function subscribeToAlertUpdates(alertId) {
       }
       if (Array.isArray(data.routeCoords)) {
         drawOfficerRouteLine(data.routeCoords);
+      }
+      if (data.latitude != null && data.longitude != null) {
+        const deg = { N:0, NE:45, E:90, SE:135, S:180, SW:225, W:270, NW:315 }[data.compassDirection] || 0;
+        drawCorridorCone(data.latitude, data.longitude, deg);
       }
       if (data.updatedByOfficer) {
         showToast(`🚑 Ambulance moved to ${data.roadName || 'next post'} (${data.updatedByOfficer})`);
@@ -1205,6 +1221,11 @@ async function handleTriggerAlert() {
       if (Array.isArray(data.routeCoords)) {
         drawOfficerRouteLine(data.routeCoords);
       }
+      drawCorridorCone(
+        AppState.coords.lat,
+        AppState.coords.lon,
+        data.headingDeg != null ? data.headingDeg : 0
+      );
     }
 
     // Count-up animation for notified count
@@ -1407,6 +1428,9 @@ async function handleHandoffAlert() {
       if (AppState.map && Array.isArray(updated.routeCoords)) {
         drawOfficerRouteLine(updated.routeCoords);
       }
+      if (AppState.map && updated.latitude != null && updated.longitude != null) {
+        drawCorridorCone(updated.latitude, updated.longitude, updated.headingDeg || 0);
+      }
       showToast('🚑 Ambulance spot updated! Drivers ahead notified.');
     } else {
       showToast('Unable to update ambulance position.');
@@ -1445,6 +1469,89 @@ function drawOfficerRouteLine(routeCoords) {
     lineCap: 'round',
     lineJoin: 'round'
   }).addTo(AppState.map);
+}
+
+function projectConePoint(latDeg, lonDeg, bearingDeg, distanceKm) {
+  const R = 6371.0088;
+  const ang = distanceKm / R;
+  const lat1 = (latDeg * Math.PI) / 180;
+  const lon1 = (lonDeg * Math.PI) / 180;
+  const brng = (bearingDeg * Math.PI) / 180;
+  const lat2 = Math.asin(Math.sin(lat1) * Math.cos(ang) + Math.cos(lat1) * Math.sin(ang) * Math.cos(brng));
+  const lon2 = lon1 + Math.atan2(Math.sin(brng) * Math.sin(ang) * Math.cos(lat1), Math.cos(ang) - Math.sin(lat1) * Math.sin(lat2));
+  return [(lat2 * 180) / Math.PI, (lon2 * 180) / Math.PI];
+}
+
+function buildSectorPoints(lat, lon, headingDeg, radiusKm) {
+  const pts = [[lat, lon]];
+  const startDeg = headingDeg - 60;
+  const endDeg = headingDeg + 60;
+  const steps = 24;
+  for (let i = 0; i <= steps; i++) {
+    const deg = startDeg + ((endDeg - startDeg) * i) / steps;
+    pts.push(projectConePoint(lat, lon, deg, radiusKm));
+  }
+  return pts;
+}
+
+function clearCorridorCone() {
+  if (!AppState.map) return;
+  if (AppState.corridorCone) {
+    AppState.map.removeLayer(AppState.corridorCone);
+    AppState.corridorCone = null;
+  }
+  if (AppState.civilianZoneCone) {
+    AppState.map.removeLayer(AppState.civilianZoneCone);
+    AppState.civilianZoneCone = null;
+  }
+}
+
+function drawCorridorCone(lat, lon, headingDeg) {
+  if (!AppState.map || !window.L) return;
+  clearCorridorCone();
+
+  const policePts = buildSectorPoints(lat, lon, headingDeg, 5.0);
+  AppState.corridorCone = L.polygon(policePts, {
+    color: '#007AFF',
+    weight: 1.8,
+    dashArray: '6, 6',
+    fillColor: '#007AFF',
+    fillOpacity: 0.08,
+    interactive: false
+  }).addTo(AppState.map);
+
+  const civPts = buildSectorPoints(lat, lon, headingDeg, 1.5);
+  AppState.civilianZoneCone = L.polygon(civPts, {
+    color: '#FF3B30',
+    weight: 1.5,
+    fillColor: '#FF3B30',
+    fillOpacity: 0.11,
+    interactive: false
+  }).addTo(AppState.map);
+}
+
+function startCorridorStatsPolling() {
+  fetchCorridorStats();
+  if (AppState.statsInterval) clearInterval(AppState.statsInterval);
+  AppState.statsInterval = setInterval(fetchCorridorStats, 10000);
+}
+
+async function fetchCorridorStats() {
+  if (!AppState.token || !AppState.isOnDuty) return;
+  const textEl = document.getElementById('policeCorridorStatsText');
+  try {
+    const url = `/api/alerts/corridor-stats?lat=${encodeURIComponent(AppState.coords.lat)}&lon=${encodeURIComponent(AppState.coords.lon)}`;
+    const res = await fetch(url, {
+      headers: { 'Authorization': `Bearer ${AppState.token}` }
+    });
+    if (!res.ok) return;
+    const stats = await res.json();
+    const o = stats.officersNearby || 0;
+    const c = stats.civiliansNearby || 0;
+    if (textEl) {
+      textEl.textContent = `Nearby: ${o} officer${o === 1 ? '' : 's'} (5 km) · ${c} driver${c === 1 ? '' : 's'} (1.5 km)`;
+    }
+  } catch (e) {}
 }
 
 async function handleDismissAlert() {
@@ -1554,6 +1661,7 @@ async function handleAmbulancePassed() {
       AppState.ambulanceMarker = null;
     }
     clearOfficerRouteLine();
+    clearCorridorCone();
     showToast('Ambulance marked as passed. Route cleared.');
   } catch (e) {
     await showCustomAlert({
@@ -1588,6 +1696,9 @@ async function checkActiveAlerts() {
           subscribeToAlertUpdates(first.alertId);
           if (AppState.map && Array.isArray(first.routeCoords)) {
             drawOfficerRouteLine(first.routeCoords);
+          }
+          if (AppState.map && first.latitude != null && first.longitude != null) {
+            drawCorridorCone(first.latitude, first.longitude, first.headingDeg || 0);
           }
         }
       }

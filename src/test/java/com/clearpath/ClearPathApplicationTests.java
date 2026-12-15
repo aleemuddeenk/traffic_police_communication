@@ -227,5 +227,14 @@ class ClearPathApplicationTests {
         assertFalse(civAlertsAfter.isEmpty(), "After handoff to 13.3200, civilian at 13.3250 (~550m) must receive alert + ETA");
         assertNotNull(civAlertsAfter.get(0).etaSeconds());
         assertTrue(civAlertsAfter.get(0).etaSeconds() > 0);
+
+        // Anonymized corridor stats check (no emails/phones exposed)
+        var stats = alertService.getCorridorStats(originOfficer, 13.3000, 80.3000);
+        assertEquals(1L, ((Number) stats.get("officersNearby")).longValue());
+        assertEquals(0L, ((Number) stats.get("civiliansNearby")).longValue());
+        var aheadStats = alertService.getCorridorStats(aheadOfficer, 13.3200, 80.3000);
+        assertEquals(1L, ((Number) aheadStats.get("civiliansNearby")).longValue());
+        assertFalse(aheadStats.containsKey("emails"));
+        assertFalse(aheadStats.containsKey("phones"));
     }
 }

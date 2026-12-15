@@ -18,11 +18,11 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
   <!-- App stylesheet -->
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261215a">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261215b">
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v25') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v26') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -399,6 +399,12 @@
           Roads alerted: <span id="senderConnectingRoads" class="sender-roads-val">Scanning...</span>
         </div>
         <button type="button" id="ambulancePassedBtn" class="btn-passed">✓ Ambulance passed — clear corridor</button>
+      </div>
+
+      <!-- Live anonymized people count nearby -->
+      <div id="policeCorridorStatsPill" class="corridor-stats-pill" role="status" aria-live="polite">
+        <span class="corridor-stats-dot"></span>
+        <span id="policeCorridorStatsText" class="tabular-nums">Checking nearby drivers &amp; officers…</span>
       </div>
 
       <!-- Main emergency button -->
@@ -942,7 +948,7 @@
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
   <script src="/js/audio-siren.js?v=20261215a"></script>
-  <script src="/js/clearpath-app.js?v=20261215a"></script>
+  <script src="/js/clearpath-app.js?v=20261215b"></script>
   <script src="/js/login-canvas.js?v=20261214a"></script>
   <script src="/js/ui-extras.js?v=20261214a"></script>
   <script src="/js/civilian-app.js?v=20261215a"></script>

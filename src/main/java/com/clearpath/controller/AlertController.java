@@ -185,6 +185,23 @@ public class AlertController {
         return ResponseEntity.ok(alertService.getOfficerAlertHistory(officer));
     }
 
+    @GetMapping("/corridor-stats")
+    @PreAuthorize("hasAnyRole('OFFICER', 'POLICE')")
+    public ResponseEntity<?> getCorridorStats(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(value = "lat", required = false) Double lat,
+            @RequestParam(value = "lon", required = false) Double lon
+    ) {
+        if (!isPolice(userDetails)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "error", "FORBIDDEN",
+                    "message", "Only traffic police officers can view area corridor counts."
+            ));
+        }
+        Officer officer = getOfficer(userDetails);
+        return ResponseEntity.ok(alertService.getCorridorStats(officer, lat, lon));
+    }
+
     private boolean isPolice(UserDetails userDetails) {
         if (userDetails == null) return false;
         return userDetails.getAuthorities().stream().anyMatch(a ->

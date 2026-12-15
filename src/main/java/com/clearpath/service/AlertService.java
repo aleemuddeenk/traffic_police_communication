@@ -575,6 +575,54 @@ public class AlertService {
         });
     }
 
+    /**
+     * Returns anonymized active counts in the officer's area (never exposes emails, phones, or coordinates).
+     */
+    public Map<String, Object> getCorridorStats(Officer officer, Double latOverride, Double lonOverride) {
+        double lat;
+        double lon;
+        if (latOverride != null && lonOverride != null) {
+            lat = latOverride;
+            lon = lonOverride;
+        } else {
+            Optional<LocationPing> pingOpt = locationPingRepository.findByOfficer(officer);
+            if (pingOpt.isEmpty()) {
+                return Map.of(
+                        "officersNearby", 0L,
+                        "civiliansNearby", 0L,
+                        "policeRadiusKm", SpatialMathService.MAX_TARGET_RADIUS_KM,
+                        "civilianRadiusKm", SpatialMathService.CIVILIAN_TARGET_RADIUS_KM
+                );
+            }
+            lat = pingOpt.get().getLatitude();
+            lon = pingOpt.get().getLongitude();
+        }
+
+        Instant recentThreshold = Instant.now().minusSeconds(90);
+        SpatialMathService.BoundingBox policeBox = spatialMathService.calculateBoundingBox(
+                lat, lon, SpatialMathService.MAX_TARGET_RADIUS_KM + 0.5);
+        long officersNearby = locationPingRepository.findOnDutyCandidatesInBoundingBox(
+                officer.getId(), policeBox.minLat(), policeBox.maxLat(), policeBox.minLon(), policeBox.maxLon(), recentThreshold
+        ).stream()
+                .filter(p -> spatialMathService.calculateDistanceKm(lat, lon, p.getLatitude(), p.getLongitude()) <= SpatialMathService.MAX_TARGET_RADIUS_KM)
+                .count();
+
+        SpatialMathService.BoundingBox civBox = spatialMathService.calculateBoundingBox(
+                lat, lon, SpatialMathService.CIVILIAN_TARGET_RADIUS_KM + 0.3);
+        long civiliansNearby = civilianLocationPingRepository.findActiveCiviliansInBoundingBox(
+                civBox.minLat(), civBox.maxLat(), civBox.minLon(), civBox.maxLon(), recentThreshold
+        ).stream()
+                .filter(c -> spatialMathService.calculateDistanceKm(lat, lon, c.getLatitude(), c.getLongitude()) <= SpatialMathService.CIVILIAN_TARGET_RADIUS_KM)
+                .count();
+
+        return Map.of(
+                "officersNearby", officersNearby,
+                "civiliansNearby", civiliansNearby,
+                "policeRadiusKm", SpatialMathService.MAX_TARGET_RADIUS_KM,
+                "civilianRadiusKm", SpatialMathService.CIVILIAN_TARGET_RADIUS_KM
+        );
+    }
+
     private AlertResponseDto toSenderResponseDto(AmbulanceAlert alert, List<String> connectingRoads, long notified, long ack, long civiliansNotified, List<List<Double>> routeCoords) {
         Officer sender = alert.getSenderOfficer();
         AlertResponseDto.SenderInfo senderInfo = new AlertResponseDto.SenderInfo(
