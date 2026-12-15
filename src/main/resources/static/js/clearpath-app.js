@@ -20,6 +20,7 @@ const AppState = {
   routeHaloLine: null,
   corridorCone: null,
   civilianZoneCone: null,
+  nearbyOfficerMarkers: [],
   statsInterval: null,
   stompClient: null,
   wsReconnectTimer: null,
@@ -875,6 +876,9 @@ async function handleEndDuty() {
   AppState.currentIncomingAlert = null;
   stopLocationWatchSafely();
   disconnectWebSocketSafely();
+  clearNearbyOfficerMarkers();
+  clearOfficerRouteLine();
+  clearCorridorCone();
   if (window.ClearPathWakeLock) window.ClearPathWakeLock.release('police');
 
   try {
@@ -922,9 +926,13 @@ function handleLogout() {
     AppState.routeHaloLine = null;
     AppState.corridorCone = null;
     AppState.civilianZoneCone = null;
+    AppState.nearbyOfficerMarkers = [];
   }
   stopLocationWatchSafely();
   disconnectWebSocketSafely();
+  clearNearbyOfficerMarkers();
+  clearOfficerRouteLine();
+  clearCorridorCone();
   if (window.ClearPathWakeLock) window.ClearPathWakeLock.release('police');
   updateHeaderStatus();
   updateLocationModeBadges();
@@ -1551,7 +1559,38 @@ async function fetchCorridorStats() {
     if (textEl) {
       textEl.textContent = `Nearby: ${o} officer${o === 1 ? '' : 's'} (5 km) · ${c} driver${c === 1 ? '' : 's'} (1.5 km)`;
     }
+    if (Array.isArray(stats.nearbyOfficers)) {
+      renderNearbyOfficerMarkers(stats.nearbyOfficers);
+    }
   } catch (e) {}
+}
+
+function clearNearbyOfficerMarkers() {
+  if (!AppState.map || !Array.isArray(AppState.nearbyOfficerMarkers)) return;
+  AppState.nearbyOfficerMarkers.forEach(m => {
+    try { AppState.map.removeLayer(m); } catch (e) {}
+  });
+  AppState.nearbyOfficerMarkers = [];
+}
+
+function renderNearbyOfficerMarkers(officers) {
+  if (!AppState.map || !window.L) return;
+  clearNearbyOfficerMarkers();
+
+  officers.forEach(o => {
+    if (o.latitude == null || o.longitude == null) return;
+    const peerIcon = L.divIcon({
+      className: 'peer-officer-pin',
+      html: `<div style="background:#0A84FF;color:#fff;border:2px solid #fff;width:22px;height:22px;border-radius:50%;box-shadow:0 2px 8px rgba(10,132,255,0.45);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;">P</div>`,
+      iconSize: [22, 22],
+      iconAnchor: [11, 11]
+    });
+    const distLabel = o.distanceKm != null ? `${Number(o.distanceKm).toFixed(2)} km away` : 'On duty nearby';
+    const marker = L.marker([o.latitude, o.longitude], { icon: peerIcon })
+      .addTo(AppState.map)
+      .bindPopup(`<b>${o.rank ? o.rank + ' ' : ''}${o.name || o.officerId}</b><br><small style="color:#007AFF;font-weight:600;">On duty · ${distLabel}</small>`);
+    AppState.nearbyOfficerMarkers.push(marker);
+  });
 }
 
 async function handleDismissAlert() {

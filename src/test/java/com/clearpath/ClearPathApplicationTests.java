@@ -232,6 +232,12 @@ class ClearPathApplicationTests {
         var stats = alertService.getCorridorStats(originOfficer, 13.3000, 80.3000);
         assertEquals(1L, ((Number) stats.get("officersNearby")).longValue());
         assertEquals(0L, ((Number) stats.get("civiliansNearby")).longValue());
+        @SuppressWarnings("unchecked")
+        var peers = (java.util.List<java.util.Map<String, Object>>) stats.get("nearbyOfficers");
+        assertNotNull(peers);
+        assertEquals(1, peers.size());
+        assertEquals("POLICE-103", peers.get(0).get("officerId"));
+        assertFalse(peers.get(0).containsKey("phone"));
         var aheadStats = alertService.getCorridorStats(aheadOfficer, 13.3200, 80.3000);
         assertEquals(1L, ((Number) aheadStats.get("civiliansNearby")).longValue());
         assertFalse(aheadStats.containsKey("emails"));

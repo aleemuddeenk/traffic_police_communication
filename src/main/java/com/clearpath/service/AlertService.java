@@ -591,7 +591,8 @@ public class AlertService {
                         "officersNearby", 0L,
                         "civiliansNearby", 0L,
                         "policeRadiusKm", SpatialMathService.MAX_TARGET_RADIUS_KM,
-                        "civilianRadiusKm", SpatialMathService.CIVILIAN_TARGET_RADIUS_KM
+                        "civilianRadiusKm", SpatialMathService.CIVILIAN_TARGET_RADIUS_KM,
+                        "nearbyOfficers", Collections.emptyList()
                 );
             }
             lat = pingOpt.get().getLatitude();
@@ -601,11 +602,24 @@ public class AlertService {
         Instant recentThreshold = Instant.now().minusSeconds(90);
         SpatialMathService.BoundingBox policeBox = spatialMathService.calculateBoundingBox(
                 lat, lon, SpatialMathService.MAX_TARGET_RADIUS_KM + 0.5);
-        long officersNearby = locationPingRepository.findOnDutyCandidatesInBoundingBox(
+        List<Map<String, Object>> nearbyOfficers = new ArrayList<>();
+        for (LocationPing p : locationPingRepository.findOnDutyCandidatesInBoundingBox(
                 officer.getId(), policeBox.minLat(), policeBox.maxLat(), policeBox.minLon(), policeBox.maxLon(), recentThreshold
-        ).stream()
-                .filter(p -> spatialMathService.calculateDistanceKm(lat, lon, p.getLatitude(), p.getLongitude()) <= SpatialMathService.MAX_TARGET_RADIUS_KM)
-                .count();
+        )) {
+            double distKm = spatialMathService.calculateDistanceKm(lat, lon, p.getLatitude(), p.getLongitude());
+            if (distKm <= SpatialMathService.MAX_TARGET_RADIUS_KM) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("officerId", p.getOfficer().getOfficerId());
+                item.put("name", p.getOfficer().getName());
+                item.put("rank", p.getOfficer().getRank());
+                item.put("station", p.getOfficer().getStation());
+                item.put("latitude", p.getLatitude());
+                item.put("longitude", p.getLongitude());
+                item.put("distanceKm", Math.round(distKm * 100.0) / 100.0);
+                nearbyOfficers.add(item);
+            }
+        }
+        long officersNearby = nearbyOfficers.size();
 
         SpatialMathService.BoundingBox civBox = spatialMathService.calculateBoundingBox(
                 lat, lon, SpatialMathService.CIVILIAN_TARGET_RADIUS_KM + 0.3);
@@ -615,12 +629,13 @@ public class AlertService {
                 .filter(c -> spatialMathService.calculateDistanceKm(lat, lon, c.getLatitude(), c.getLongitude()) <= SpatialMathService.CIVILIAN_TARGET_RADIUS_KM)
                 .count();
 
-        return Map.of(
-                "officersNearby", officersNearby,
-                "civiliansNearby", civiliansNearby,
-                "policeRadiusKm", SpatialMathService.MAX_TARGET_RADIUS_KM,
-                "civilianRadiusKm", SpatialMathService.CIVILIAN_TARGET_RADIUS_KM
-        );
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("officersNearby", officersNearby);
+        response.put("civiliansNearby", civiliansNearby);
+        response.put("policeRadiusKm", SpatialMathService.MAX_TARGET_RADIUS_KM);
+        response.put("civilianRadiusKm", SpatialMathService.CIVILIAN_TARGET_RADIUS_KM);
+        response.put("nearbyOfficers", nearbyOfficers);
+        return response;
     }
 
     private AlertResponseDto toSenderResponseDto(AmbulanceAlert alert, List<String> connectingRoads, long notified, long ack, long civiliansNotified, List<List<Double>> routeCoords) {
