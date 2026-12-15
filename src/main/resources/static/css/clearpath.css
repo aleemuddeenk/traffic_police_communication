@@ -1804,7 +1804,53 @@ button, input, select { font-family: var(--font-sans); }
 
 .map-floating-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .modal-map-picker { max-width: 520px; width: 95%; max-height: 90vh; display: flex; flex-direction: column; }
-.picker-map-container { width: 100%; height: 300px; border-radius: var(--radius); border: 1px solid var(--border); position: relative; z-index: 10; }
+.picker-map-container { width: 100%; height: 280px; border-radius: var(--radius); border: 1px solid var(--border); position: relative; z-index: 10; }
+.picker-search-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.picker-search-input {
+  height: 42px;
+  font-size: 0.88rem;
+}
+.picker-search-btn {
+  flex-shrink: 0;
+  height: 42px;
+  padding: 0 16px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--blue);
+  color: var(--white);
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.picker-search-btn:hover { background: var(--blue-dark); }
+.picker-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 140px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+  background: var(--fill-soft);
+  padding: 6px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+.picker-search-item {
+  width: 100%;
+  text-align: left;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.picker-search-item strong { display: block; font-size: 0.84rem; color: var(--ink); }
+.picker-search-item span { display: block; font-size: 0.74rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-search-item:hover { border-color: var(--blue); }
 .picker-coords-bar {
   margin-top: 12px;
   display: flex;

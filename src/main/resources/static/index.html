@@ -18,11 +18,11 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
   <!-- App stylesheet -->
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261215c">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261215d">
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v27') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v28') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -357,7 +357,7 @@
       <!-- Bottom floating bar for confirming location -->
       <div id="confirmLocationBar" class="confirm-location-bar" style="display:none;">
         <div class="confirm-location-info">
-          <div class="confirm-location-title">Position Pin at Your Spot</div>
+          <div id="pinCenterRoad" class="confirm-location-title">Position Pin at Your Spot</div>
           <div id="pinCenterCoords" class="confirm-location-coords tabular-nums">Lat: 0.0000, Lon: 0.0000</div>
         </div>
         <button type="button" id="confirmLocationBtn" class="btn-confirm-location-primary">
@@ -500,16 +500,22 @@
 
       <div class="modal-body" style="padding: 12px 16px;">
         <p class="modal-instruction" style="margin-bottom: 8px;">
-          Tap or click anywhere on the map (or drag the blue pin) to set your patrol post location.
+          Search any place/road or tap the map (or drag the blue pin) to set your patrol post.
         </p>
+
+        <div class="picker-search-row">
+          <input type="text" id="pickerSearchInput" class="field-input picker-search-input" placeholder="Search area or road (e.g. OMR, Guindy, Porur)">
+          <button type="button" id="pickerSearchBtn" class="picker-search-btn">Search</button>
+        </div>
+        <div id="pickerSearchResults" class="picker-search-results" style="display:none;"></div>
 
         <!-- Leaflet map container -->
         <div id="pickerMapContainer" class="picker-map-container"></div>
 
         <div class="picker-coords-bar">
-          <div>
-            <span style="font-size:0.75rem; color:#64748B; display:block;">Selected Coordinates</span>
-            <strong id="pickerCoordsLabel" class="tabular-nums">13.0489° N, 80.1084° E</strong>
+          <div style="min-width:0;">
+            <span id="pickerRoadLabel" style="font-size:0.84rem; font-weight:700; color:var(--ink); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Finding street name…</span>
+            <strong id="pickerCoordsLabel" class="tabular-nums" style="font-size:0.78rem; color:var(--ink-2);">13.0489° N, 80.1084° E</strong>
           </div>
           <button type="button" class="btn-secondary-xs" onclick="centerPickerOnUserGps()">
             🎯 My GPS
@@ -948,7 +954,7 @@
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
   <script src="/js/audio-siren.js?v=20261215a"></script>
-  <script src="/js/clearpath-app.js?v=20261215c"></script>
+  <script src="/js/clearpath-app.js?v=20261215d"></script>
   <script src="/js/login-canvas.js?v=20261214a"></script>
   <script src="/js/ui-extras.js?v=20261214a"></script>
   <script src="/js/civilian-app.js?v=20261215a"></script>

@@ -1,6 +1,7 @@
 package com.clearpath.controller;
 
 import com.clearpath.dto.LocationPingDto;
+import com.clearpath.geo.RoadNetworkService;
 import com.clearpath.model.Civilian;
 import com.clearpath.model.CivilianLocationPing;
 import com.clearpath.model.LocationPing;
@@ -26,15 +27,18 @@ public class LocationController {
     private final LocationService locationService;
     private final OfficerRepository officerRepository;
     private final CivilianLookupService civilianLookupService;
+    private final RoadNetworkService roadNetworkService;
 
     public LocationController(
             LocationService locationService,
             OfficerRepository officerRepository,
-            CivilianLookupService civilianLookupService
+            CivilianLookupService civilianLookupService,
+            RoadNetworkService roadNetworkService
     ) {
         this.locationService = locationService;
         this.officerRepository = officerRepository;
         this.civilianLookupService = civilianLookupService;
+        this.roadNetworkService = roadNetworkService;
     }
 
     /**
@@ -58,10 +62,12 @@ public class LocationController {
                 .orElseThrow(() -> new IllegalArgumentException("Officer not found: " + userDetails.getUsername()));
 
         LocationPing ping = locationService.confirmLocation(officer, dto);
+        String roadName = roadNetworkService.resolveRoadName(ping.getLatitude(), ping.getLongitude());
         return ResponseEntity.ok(Map.of(
                 "status", "CONFIRMED",
                 "latitude", ping.getLatitude(),
                 "longitude", ping.getLongitude(),
+                "roadName", roadName,
                 "updatedAt", ping.getUpdatedAt()
         ));
     }
@@ -149,6 +155,40 @@ public class LocationController {
                         "updatedAt", ping.getUpdatedAt()
                 )))
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Resolves a readable street or area name for the selected coordinates.
+     */
+    @GetMapping("/reverse")
+    public ResponseEntity<?> reverseGeocode(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam("lat") double lat,
+            @RequestParam("lon") double lon
+    ) {
+        if (userDetails == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        String roadName = roadNetworkService.resolveRoadName(lat, lon);
+        return ResponseEntity.ok(Map.of(
+                "roadName", roadName,
+                "latitude", lat,
+                "longitude", lon
+        ));
+    }
+
+    /**
+     * Searches places/roads by name so officers can jump the map pin directly.
+     */
+    @GetMapping("/search")
+    public ResponseEntity<?> searchLocation(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam("q") String query
+    ) {
+        if (userDetails == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.ok(roadNetworkService.searchPlaces(query));
     }
 
     private boolean isPolice(UserDetails userDetails) {

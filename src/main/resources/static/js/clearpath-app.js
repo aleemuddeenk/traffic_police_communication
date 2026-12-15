@@ -9,6 +9,7 @@ const AppState = {
   officer: null,
   isOnDuty: false,
   coords: { lat: 13.0489, lon: 80.1084, heading: 0, speed: 0 },
+  roadName: 'Poonamallee High Road',
   simulated: false,
   isManualLocation: false,
   locationLockedUntilLogout: localStorage.getItem('clearpath_loc_locked') === 'true',
@@ -96,6 +97,18 @@ function initUIEvents() {
 
   const confirmLocBtn = document.getElementById('confirmLocationBtn');
   if (confirmLocBtn) confirmLocBtn.addEventListener('click', handleConfirmPoliceLocation);
+
+  const searchBtn = document.getElementById('pickerSearchBtn');
+  const searchInput = document.getElementById('pickerSearchInput');
+  if (searchBtn) searchBtn.addEventListener('click', handlePickerPlaceSearch);
+  if (searchInput) {
+    searchInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handlePickerPlaceSearch();
+      }
+    });
+  }
 
   // Hold-to-confirm dispatch
   initHoldToConfirm();
@@ -389,7 +402,8 @@ function updateLocationModeBadges() {
     dutyBadge.className = badgeClass;
   }
   if (homeDisplay) {
-    homeDisplay.textContent = `${AppState.coords.lat.toFixed(4)}° N, ${AppState.coords.lon.toFixed(4)}° E ${isManual ? '(Manual Map)' : '(GPS)'}`;
+    const roadPrefix = AppState.roadName ? `${AppState.roadName} · ` : '';
+    homeDisplay.textContent = `${roadPrefix}${AppState.coords.lat.toFixed(4)}° N, ${AppState.coords.lon.toFixed(4)}° E ${isManual ? '(Manual Map)' : '(GPS)'}`;
   }
   if (chooseLocBtn) chooseLocBtn.style.display = isLocked ? 'none' : '';
   if (landmarksPanel) landmarksPanel.style.display = isLocked ? 'none' : '';
@@ -397,8 +411,10 @@ function updateLocationModeBadges() {
   if (homeGpsBtn) homeGpsBtn.style.display = (!isLocked && isManual) ? 'inline-block' : 'none';
 
   const roadEl = document.getElementById('currentRoadName');
-  if (roadEl && isManual) {
-    roadEl.textContent = 'Patrol post (Locked)';
+  if (roadEl) {
+    roadEl.textContent = AppState.roadName
+      ? `${AppState.roadName}${isLocked ? ' · Locked' : ''}`
+      : (isManual ? 'Patrol post (Locked)' : 'Corridor monitoring active');
   }
 }
 
@@ -415,6 +431,9 @@ function openManualLocationModal() {
     lat: AppState.coords.lat || 13.0489,
     lon: AppState.coords.lon || 80.1084
   };
+
+  const resultsEl = document.getElementById('pickerSearchResults');
+  if (resultsEl) { resultsEl.innerHTML = ''; resultsEl.style.display = 'none'; }
 
   updatePickerCoordsLabel(AppState.tempPickerCoords.lat, AppState.tempPickerCoords.lon);
 
@@ -478,10 +497,88 @@ function initPickerMap() {
   }
 }
 
-function updatePickerCoordsLabel(lat, lon) {
+let _pickerReverseTimer = null;
+let _homeReverseTimer = null;
+let _pinReverseTimer = null;
+
+async function resolveRoadNameApi(lat, lon) {
+  if (!AppState.token) return null;
+  try {
+    const res = await fetch(`/api/location/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`, {
+      headers: { 'Authorization': `Bearer ${AppState.token}` }
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data && data.roadName ? data.roadName : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function updatePickerCoordsLabel(lat, lon, knownRoad = null) {
   const label = document.getElementById('pickerCoordsLabel');
+  const roadEl = document.getElementById('pickerRoadLabel');
   if (label) {
     label.textContent = `${lat.toFixed(4)}° N, ${lon.toFixed(4)}° E`;
+  }
+  if (roadEl) {
+    if (knownRoad) {
+      roadEl.textContent = knownRoad;
+      AppState.tempPickerRoad = knownRoad;
+      return;
+    }
+    roadEl.textContent = 'Finding street name…';
+    clearTimeout(_pickerReverseTimer);
+    _pickerReverseTimer = setTimeout(async () => {
+      const road = await resolveRoadNameApi(lat, lon);
+      if (road && document.getElementById('pickerRoadLabel')) {
+        document.getElementById('pickerRoadLabel').textContent = road;
+        AppState.tempPickerRoad = road;
+      }
+    }, 240);
+  }
+}
+
+async function handlePickerPlaceSearch() {
+  const input = document.getElementById('pickerSearchInput');
+  const resultsEl = document.getElementById('pickerSearchResults');
+  if (!input || !resultsEl || !AppState.token) return;
+  const q = input.value.trim();
+  if (q.length < 2) {
+    showToast('Type at least 2 letters to search a road or area.');
+    return;
+  }
+  resultsEl.style.display = 'flex';
+  resultsEl.innerHTML = '<div style="padding:8px 10px;font-size:0.8rem;color:var(--ink-2);">Searching…</div>';
+
+  try {
+    const res = await fetch(`/api/location/search?q=${encodeURIComponent(q)}`, {
+      headers: { 'Authorization': `Bearer ${AppState.token}` }
+    });
+    const list = res.ok ? await res.json() : [];
+    if (!Array.isArray(list) || list.length === 0) {
+      resultsEl.innerHTML = '<div style="padding:8px 10px;font-size:0.8rem;color:var(--ink-2);">No matching road/area found. Try tapping on the map.</div>';
+      return;
+    }
+    resultsEl.innerHTML = '';
+    list.forEach(item => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'picker-search-item';
+      const title = document.createElement('strong');
+      title.textContent = item.shortName || 'Selected location';
+      const sub = document.createElement('span');
+      sub.textContent = item.displayName || '';
+      btn.appendChild(title);
+      btn.appendChild(sub);
+      btn.onclick = () => {
+        resultsEl.style.display = 'none';
+        setPickerPosition(item.latitude, item.longitude, item.shortName);
+      };
+      resultsEl.appendChild(btn);
+    });
+  } catch (e) {
+    resultsEl.innerHTML = '<div style="padding:8px 10px;font-size:0.8rem;color:var(--red-dark);">Search unavailable right now.</div>';
   }
 }
 
@@ -490,9 +587,9 @@ function setPickerPosition(lat, lon, labelText) {
   AppState.tempPickerCoords.lon = lon;
   if (AppState.pickerMap && AppState.pickerMarker) {
     AppState.pickerMarker.setLatLng([lat, lon]);
-    AppState.pickerMap.panTo([lat, lon]);
+    AppState.pickerMap.setView([lat, lon], 15);
   }
-  updatePickerCoordsLabel(lat, lon);
+  updatePickerCoordsLabel(lat, lon, labelText || null);
   if (labelText) {
     showToast(`Selected: ${labelText}`);
   }
@@ -511,6 +608,9 @@ function centerPickerOnUserGps() {
 }
 
 function confirmManualLocation() {
+  if (AppState.tempPickerRoad) {
+    AppState.roadName = AppState.tempPickerRoad;
+  }
   setManualPoliceLocation(AppState.tempPickerCoords.lat, AppState.tempPickerCoords.lon, true);
   closeManualLocationModal();
 }
@@ -528,6 +628,15 @@ function setManualPoliceLocation(lat, lon, announce = true) {
   updateCoordsDisplay();
   updateLocationModeBadges();
 
+  clearTimeout(_homeReverseTimer);
+  _homeReverseTimer = setTimeout(async () => {
+    const road = await resolveRoadNameApi(AppState.coords.lat, AppState.coords.lon);
+    if (road) {
+      AppState.roadName = road;
+      updateLocationModeBadges();
+    }
+  }, 150);
+
   if (AppState.map && AppState.officerMarker) {
     AppState.officerMarker.setLatLng([AppState.coords.lat, AppState.coords.lon]);
     AppState.map.setView([AppState.coords.lat, AppState.coords.lon], 16);
@@ -538,7 +647,8 @@ function setManualPoliceLocation(lat, lon, announce = true) {
   }
 
   if (announce) {
-    showToast(`📍 Police post set: ${AppState.coords.lat.toFixed(4)}, ${AppState.coords.lon.toFixed(4)}`);
+    const label = AppState.roadName ? `${AppState.roadName} (${AppState.coords.lat.toFixed(4)}, ${AppState.coords.lon.toFixed(4)})` : `${AppState.coords.lat.toFixed(4)}, ${AppState.coords.lon.toFixed(4)}`;
+    showToast(`📍 Police post set: ${label}`);
   }
 }
 
@@ -628,6 +738,17 @@ function onMapMoveForPin() {
 function updatePinCenterDisplay(lat, lng) {
   const el = document.getElementById('pinCenterCoords');
   if (el) el.textContent = `Lat: ${lat.toFixed(4)}, Lon: ${lng.toFixed(4)}`;
+  const roadEl = document.getElementById('pinCenterRoad');
+  if (roadEl) {
+    clearTimeout(_pinReverseTimer);
+    _pinReverseTimer = setTimeout(async () => {
+      const road = await resolveRoadNameApi(lat, lng);
+      if (road && document.getElementById('pinCenterRoad')) {
+        document.getElementById('pinCenterRoad').textContent = road;
+        AppState.roadName = road;
+      }
+    }, 280);
+  }
 }
 
 async function handleConfirmPoliceLocation() {
@@ -668,6 +789,13 @@ async function handleConfirmPoliceLocation() {
         headers: { 'Authorization': `Bearer ${AppState.token}` },
         signal: controller ? controller.signal : undefined
       });
+    } else {
+      try {
+        const confirmData = await res.json();
+        if (confirmData && confirmData.roadName) {
+          AppState.roadName = confirmData.roadName;
+        }
+      } catch (e) {}
     }
 
     AppState.coords.lat = center.lat;
@@ -1039,7 +1167,8 @@ async function transmitLocation() {
     if (res.ok) {
       const el = document.getElementById('currentRoadName');
       if (el) {
-        el.textContent = (AppState.isManualLocation || AppState.simulated) ? 'Patrol post (Locked)' : 'Patrol post (GPS active)';
+        const roadLabel = AppState.roadName || ((AppState.isManualLocation || AppState.simulated) ? 'Patrol post' : 'Live GPS post');
+        el.textContent = (AppState.isManualLocation || AppState.simulated) ? `${roadLabel} · Locked` : `${roadLabel} · GPS`;
       }
     }
   } catch (e) {

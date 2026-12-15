@@ -236,4 +236,31 @@ class ResendAndSupabaseAuthTest {
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.service").value("clearpath"));
     }
+
+    @Test
+    @DisplayName("Authenticated police user can reverse-geocode and search locations by name")
+    void testLocationReverseAndPlaceSearch() throws Exception {
+        MvcResult loginRes = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"officerId\":\"POLICE-101\",\"password\":\"password123\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String jwt = objectMapper.readTree(loginRes.getResponse().getContentAsString()).get("token").asText();
+
+        mockMvc.perform(get("/api/location/reverse")
+                        .param("lat", "13.0489")
+                        .param("lon", "80.1084")
+                        .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.roadName").isNotEmpty());
+
+        mockMvc.perform(get("/api/location/search")
+                        .param("q", "Poonamallee")
+                        .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].shortName").isNotEmpty())
+                .andExpect(jsonPath("$[0].latitude").isNumber())
+                .andExpect(jsonPath("$[0].longitude").isNumber());
+    }
 }

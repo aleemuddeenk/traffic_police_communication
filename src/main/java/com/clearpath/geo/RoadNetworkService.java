@@ -25,6 +25,7 @@ public class RoadNetworkService {
     private final ObjectMapper objectMapper;
     private final Map<String, String> roadCache = new ConcurrentHashMap<>();
     private final Map<String, List<List<Double>>> routeCache = new ConcurrentHashMap<>();
+    private final Map<String, List<Map<String, Object>>> searchCache = new ConcurrentHashMap<>();
 
     public RoadNetworkService(RestTemplateBuilder restTemplateBuilder, ObjectMapper objectMapper) {
         this.restTemplate = restTemplateBuilder
@@ -207,5 +208,91 @@ public class RoadNetworkService {
                 Math.sin(brng) * Math.sin(angularDist) * Math.cos(lat1),
                 Math.cos(angularDist) - Math.sin(lat1) * Math.sin(lat2));
         return new double[]{Math.toDegrees(lat2), Math.toDegrees(lon2)};
+    }
+
+    /**
+     * Searches places/roads via OpenStreetMap Nominatim (India-biased) with local Chennai junction fallback.
+     */
+    public List<Map<String, Object>> searchPlaces(String rawQuery) {
+        if (rawQuery == null || rawQuery.trim().length() < 2) {
+            return Collections.emptyList();
+        }
+        String query = rawQuery.trim();
+        String cacheKey = query.toLowerCase(Locale.ROOT);
+        if (searchCache.containsKey(cacheKey)) {
+            return searchCache.get(cacheKey);
+        }
+
+        List<Map<String, Object>> localMatches = matchKnownJunctions(cacheKey);
+
+        try {
+            String encoded = java.net.URLEncoder.encode(query, "UTF-8");
+            String url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=in&q=" + encoded;
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("User-Agent", "ClearPath-Police-App/1.0 (Emergency Traffic Dispatch)");
+            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), String.class);
+
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                JsonNode arr = objectMapper.readTree(response.getBody());
+                if (arr.isArray() && !arr.isEmpty()) {
+                    List<Map<String, Object>> results = new ArrayList<>();
+                    for (JsonNode item : arr) {
+                        double lat = item.path("lat").asDouble(Double.NaN);
+                        double lon = item.path("lon").asDouble(Double.NaN);
+                        String display = item.path("display_name").asText("");
+                        String name = item.path("name").asText("");
+                        if (Double.isNaN(lat) || Double.isNaN(lon) || display.isBlank()) continue;
+                        String shortName = !name.isBlank() ? name : display.split(",")[0].trim();
+                        Map<String, Object> row = new LinkedHashMap<>();
+                        row.put("shortName", shortName);
+                        row.put("displayName", display);
+                        row.put("latitude", lat);
+                        row.put("longitude", lon);
+                        results.add(row);
+                    }
+                    if (!results.isEmpty()) {
+                        searchCache.put(cacheKey, results);
+                        return results;
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.debug("Nominatim search used local junction fallback: {}", ex.getMessage());
+        }
+
+        searchCache.put(cacheKey, localMatches);
+        return localMatches;
+    }
+
+    private List<Map<String, Object>> matchKnownJunctions(String qLower) {
+        record Spot(String name, String full, double lat, double lon) {}
+        List<Spot> spots = List.of(
+                new Spot("Poonamallee Bypass", "Poonamallee High Road / SH-50, Chennai", 13.0489, 80.1084),
+                new Spot("OMR / Sholinganallur", "Old Mahabalipuram Road (OMR), Sholinganallur, Chennai", 12.9010, 80.2279),
+                new Spot("OMR / Thoraipakkam", "Old Mahabalipuram Road (OMR), Thoraipakkam, Chennai", 12.9416, 80.2362),
+                new Spot("Guindy / Kathipara", "Kathipara Junction, Guindy, Chennai", 13.0067, 80.2030),
+                new Spot("Porur Junction", "Mount Poonamallee Road, Porur, Chennai", 13.0382, 80.1565),
+                new Spot("Koyambedu Roundabout", "Koyambedu CMBT Junction, Chennai", 13.0694, 80.1948),
+                new Spot("Vadapalani", "Arcot Road, Vadapalani, Chennai", 13.0500, 80.2121),
+                new Spot("T. Nagar", "Panagal Park, T. Nagar, Chennai", 13.0405, 80.2337),
+                new Spot("Anna Nagar", "Anna Nagar Roundtana, Chennai", 13.0850, 80.2101),
+                new Spot("Velachery", "Velachery Bypass Road, Chennai", 12.9756, 80.2207),
+                new Spot("Tambaram", "GST Road, Tambaram, Chennai", 12.9249, 80.1000),
+                new Spot("Adyar", "Sardar Patel Road, Adyar, Chennai", 13.0012, 80.2565),
+                new Spot("Chennai Central", "EVR Periyar Salai, Central Station, Chennai", 13.0827, 80.2707)
+        );
+        List<Map<String, Object>> matches = new ArrayList<>();
+        for (Spot s : spots) {
+            if (s.name().toLowerCase(Locale.ROOT).contains(qLower)
+                    || s.full().toLowerCase(Locale.ROOT).contains(qLower)) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("shortName", s.name());
+                row.put("displayName", s.full());
+                row.put("latitude", s.lat());
+                row.put("longitude", s.lon());
+                matches.add(row);
+            }
+        }
+        return matches;
     }
 }
