@@ -129,6 +129,28 @@ public class AlertController {
         }
     }
 
+    @PostMapping("/{id}/handoff")
+    @PreAuthorize("hasAnyRole('OFFICER', 'POLICE')")
+    public ResponseEntity<?> handoffAlert(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable("id") Long alertId
+    ) {
+        if (!isPolice(userDetails)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "error", "FORBIDDEN",
+                    "message", "Only traffic police officers can update an ambulance's live position."
+            ));
+        }
+
+        Officer officer = getOfficer(userDetails);
+        try {
+            AlertResponseDto updated = alertService.handoffAlert(officer, alertId);
+            return ResponseEntity.ok(updated);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @GetMapping({"", "/active"})
     public ResponseEntity<List<AlertResponseDto>> getActiveAlerts(@AuthenticationPrincipal UserDetails userDetails) {
         if (userDetails == null) {

@@ -24,11 +24,12 @@ public class RoadNetworkService {
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
     private final Map<String, String> roadCache = new ConcurrentHashMap<>();
+    private final Map<String, List<List<Double>>> routeCache = new ConcurrentHashMap<>();
 
     public RoadNetworkService(RestTemplateBuilder restTemplateBuilder, ObjectMapper objectMapper) {
         this.restTemplate = restTemplateBuilder
-                .setConnectTimeout(Duration.ofSeconds(3))
-                .setReadTimeout(Duration.ofSeconds(4))
+                .setConnectTimeout(Duration.ofSeconds(2))
+                .setReadTimeout(Duration.ofSeconds(3))
                 .build();
         this.objectMapper = objectMapper;
     }
@@ -139,5 +140,72 @@ public class RoadNetworkService {
         }
 
         return connectedRoads;
+    }
+
+    /**
+     * Resolves a forward driving route (~5 km ahead along headingDeg) via free OSRM routing.
+     * Falls back cleanly to a projected directional corridor polyline when offline/rate-limited.
+     */
+    public List<List<Double>> resolveForwardRoadRoute(double startLat, double startLon, double headingDeg, double distanceKm) {
+        String cacheKey = String.format(Locale.ROOT, "%.4f,%.4f,%.0f,%.1f", startLat, startLon, headingDeg, distanceKm);
+        if (routeCache.containsKey(cacheKey)) {
+            return routeCache.get(cacheKey);
+        }
+
+        double[] mid = projectLatLon(startLat, startLon, headingDeg, distanceKm * 0.5);
+        double[] end = projectLatLon(startLat, startLon, headingDeg, distanceKm);
+
+        try {
+            String osrmUrl = String.format(Locale.ROOT,
+                    "https://router.project-osrm.org/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson",
+                    startLon, startLat, end[1], end[0]);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("User-Agent", "ClearPath-Police-App/1.0 (Emergency Routing)");
+            ResponseEntity<String> response = restTemplate.exchange(osrmUrl, HttpMethod.GET, new HttpEntity<>(headers), String.class);
+
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                JsonNode coords = objectMapper.readTree(response.getBody())
+                        .path("routes").path(0).path("geometry").path("coordinates");
+                if (coords.isArray() && coords.size() >= 2) {
+                    List<List<Double>> pts = new ArrayList<>();
+                    int step = Math.max(1, coords.size() / 45);
+                    for (int i = 0; i < coords.size(); i += step) {
+                        JsonNode pt = coords.get(i);
+                        pts.add(List.of(pt.get(1).asDouble(), pt.get(0).asDouble()));
+                    }
+                    JsonNode last = coords.get(coords.size() - 1);
+                    List<Double> lastLatLon = List.of(last.get(1).asDouble(), last.get(0).asDouble());
+                    if (!pts.get(pts.size() - 1).equals(lastLatLon)) {
+                        pts.add(lastLatLon);
+                    }
+                    routeCache.put(cacheKey, pts);
+                    return pts;
+                }
+            }
+        } catch (Exception ex) {
+            log.debug("OSRM route lookup used directional fallback: {}", ex.getMessage());
+        }
+
+        List<List<Double>> fallback = List.of(
+                List.of(startLat, startLon),
+                List.of(mid[0], mid[1]),
+                List.of(end[0], end[1])
+        );
+        routeCache.put(cacheKey, fallback);
+        return fallback;
+    }
+
+    private double[] projectLatLon(double latDeg, double lonDeg, double bearingDeg, double distanceKm) {
+        double angularDist = distanceKm / 6371.0088;
+        double lat1 = Math.toRadians(latDeg);
+        double lon1 = Math.toRadians(lonDeg);
+        double brng = Math.toRadians(bearingDeg);
+        double lat2 = Math.asin(Math.sin(lat1) * Math.cos(angularDist)
+                + Math.cos(lat1) * Math.sin(angularDist) * Math.cos(brng));
+        double lon2 = lon1 + Math.atan2(
+                Math.sin(brng) * Math.sin(angularDist) * Math.cos(lat1),
+                Math.cos(angularDist) - Math.sin(lat1) * Math.sin(lat2));
+        return new double[]{Math.toDegrees(lat2), Math.toDegrees(lon2)};
     }
 }

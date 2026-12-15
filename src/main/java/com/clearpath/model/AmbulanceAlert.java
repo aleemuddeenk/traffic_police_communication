@@ -52,6 +52,9 @@ public class AmbulanceAlert {
     @Column(name = "connecting_roads_json", columnDefinition = "TEXT")
     private String connectingRoadsJson;
 
+    @Column(name = "route_coords_json", columnDefinition = "TEXT")
+    private String routeCoordsJson;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -159,6 +162,14 @@ public class AmbulanceAlert {
 
     public void setConnectingRoadsJson(String connectingRoadsJson) {
         this.connectingRoadsJson = connectingRoadsJson;
+    }
+
+    public String getRouteCoordsJson() {
+        return routeCoordsJson;
+    }
+
+    public void setRouteCoordsJson(String routeCoordsJson) {
+        this.routeCoordsJson = routeCoordsJson;
     }
 
     public Instant getCreatedAt() {

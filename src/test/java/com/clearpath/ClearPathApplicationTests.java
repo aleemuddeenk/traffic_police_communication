@@ -192,4 +192,40 @@ class ClearPathApplicationTests {
         assertEquals(AlertStatus.EXPIRED,
                 ambulanceAlertRepository.findById(response.alertId()).orElseThrow().getStatus());
     }
+
+    @Test
+    @DisplayName("Road route polyline, ETA, and police corridor handoff update ahead alerts")
+    void testRoutePolylineEtaAndPoliceHandoff() {
+        Officer originOfficer = officerRepository.findByOfficerId("POLICE-102").orElseThrow();
+        Officer aheadOfficer  = officerRepository.findByOfficerId("POLICE-103").orElseThrow();
+        dutyService.startDuty(originOfficer);
+        dutyService.startDuty(aheadOfficer);
+
+        locationService.recordLocation(originOfficer, new LocationPingDto(13.3000, 80.3000, 0.0, 0.0));
+        // Ahead officer is ~2.2 km North (receives police alert; later hands off ambulance at 13.3200)
+        locationService.recordLocation(aheadOfficer, new LocationPingDto(13.3200, 80.3000, 0.0, 0.0));
+
+        // Civilian 2.7 km North (13.3250) is initially > 1.5 km from 13.3000, but ~0.55 km from handoff post 13.3200!
+        Civilian civAhead = civilianLookupService.findOrProvisionCivilian(
+                "civ-handoff@example.com", "civ-handoff@example.com", null, null);
+        civAhead.setLastLoginAt(java.time.Instant.now().minusSeconds(10));
+        locationService.recordCivilianLocation(civAhead, new LocationPingDto(13.3250, 80.3000, 0.0, 0.0));
+
+        var created = alertService.triggerAlert(originOfficer, new CreateAlertRequest(
+                13.3000, 80.3000, null, "N", "Emergency Ambulance", null
+        ));
+        assertNotNull(created.routeCoords());
+        assertTrue(created.routeCoords().size() >= 2, "Route polyline should contain at least 2 points");
+        assertTrue(alertService.getActiveAlertsForCivilian(civAhead).isEmpty(),
+                "Before handoff, civilian at 2.7 km is outside 1.5 km radius");
+
+        var handedOff = alertService.handoffAlert(aheadOfficer, created.alertId());
+        assertEquals(13.3200, handedOff.latitude(), 0.0001);
+        assertEquals(80.3000, handedOff.longitude(), 0.0001);
+
+        var civAlertsAfter = alertService.getActiveAlertsForCivilian(civAhead);
+        assertFalse(civAlertsAfter.isEmpty(), "After handoff to 13.3200, civilian at 13.3250 (~550m) must receive alert + ETA");
+        assertNotNull(civAlertsAfter.get(0).etaSeconds());
+        assertTrue(civAlertsAfter.get(0).etaSeconds() > 0);
+    }
 }

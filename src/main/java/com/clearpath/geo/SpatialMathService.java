@@ -159,6 +159,34 @@ public class SpatialMathService {
         );
     }
 
+    /**
+     * Projects a destination coordinate along a compass bearing for a given distance in kilometers.
+     */
+    public double[] projectDestination(double latDeg, double lonDeg, double bearingDeg, double distanceKm) {
+        double angularDist = distanceKm / EARTH_RADIUS_KM;
+        double lat1 = Math.toRadians(latDeg);
+        double lon1 = Math.toRadians(lonDeg);
+        double brng = Math.toRadians(bearingDeg);
+
+        double lat2 = Math.asin(Math.sin(lat1) * Math.cos(angularDist)
+                + Math.cos(lat1) * Math.sin(angularDist) * Math.cos(brng));
+        double lon2 = lon1 + Math.atan2(
+                Math.sin(brng) * Math.sin(angularDist) * Math.cos(lat1),
+                Math.cos(angularDist) - Math.sin(lat1) * Math.sin(lat2));
+
+        return new double[]{Math.toDegrees(lat2), Math.toDegrees(lon2)};
+    }
+
+    /**
+     * Estimates ambulance arrival time in seconds assuming ~36 km/h (10 m/s) urban emergency speed.
+     */
+    public long estimateEtaSeconds(double distanceKm) {
+        if (distanceKm <= 0.0) {
+            return 0L;
+        }
+        return Math.max(10L, Math.round(distanceKm * 100.0));
+    }
+
     public record BoundingBox(double minLat, double maxLat, double minLon, double maxLon) {}
 
     public record TargetCheckResult(

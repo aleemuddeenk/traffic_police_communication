@@ -21,7 +21,9 @@ public record AlertResponseDto(
         Instant expiresAt,
         long notifiedCount,
         long acknowledgedCount,
-        long civilianNotifiedCount
+        long civilianNotifiedCount,
+        List<List<Double>> routeCoords,
+        Long etaSeconds
 ) {
     public record SenderInfo(
             Long id,

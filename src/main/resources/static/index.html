@@ -18,11 +18,11 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
   <!-- App stylesheet -->
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261214c">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261215a">
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v24') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v25') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -595,6 +595,9 @@
       <button type="button" id="ackAlertBtn" class="btn-ack">
         ✓ OK — I AM CLEARING THE ROAD
       </button>
+      <button type="button" id="handoffAlertBtn" class="btn-handoff">
+        🚑 Ambulance Passed Me — Update Live Position
+      </button>
       <button type="button" id="dismissAlertBtn" class="btn-dismiss-alert">
         Stop Alarm &amp; Dismiss
       </button>
@@ -794,6 +797,10 @@
 
     <!-- Normal state: safe (View-Only, Apple Clean Standby Card) -->
     <div id="civSafeState" class="civ-safe-state">
+      <div id="civClearedBanner" class="civ-cleared-banner" style="display:none;" role="status">
+        ✓ Road clear — thank you for giving way
+      </div>
+
       <div class="civ-standby-card">
         <div class="civ-safe-icon-card" aria-hidden="true">
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
@@ -869,6 +876,10 @@
       <!-- Main Alert Details Body -->
       <div class="civ-alert-body">
         <div class="civ-alert-details">
+          <div class="civ-detail-row" id="civEtaRow">
+            <span id="civEtaLabel" class="civ-detail-label">Arriving in</span>
+            <span id="civEtaVal" class="civ-detail-val">—</span>
+          </div>
           <div class="civ-detail-row">
             <span id="civDirLabel" class="civ-detail-label">Direction</span>
             <span id="civAlertDirection" class="civ-detail-val">—</span>
@@ -930,10 +941,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
-  <script src="/js/audio-siren.js?v=20261214c"></script>
-  <script src="/js/clearpath-app.js?v=20261214b"></script>
+  <script src="/js/audio-siren.js?v=20261215a"></script>
+  <script src="/js/clearpath-app.js?v=20261215a"></script>
   <script src="/js/login-canvas.js?v=20261214a"></script>
   <script src="/js/ui-extras.js?v=20261214a"></script>
-  <script src="/js/civilian-app.js?v=20261214c"></script>
+  <script src="/js/civilian-app.js?v=20261215a"></script>
 </body>
 </html>

@@ -457,6 +457,47 @@ window.stopSiren = function() {
   window.stopAmbulanceAlarm();
 };
 
+/**
+ * Calm ascending chime played when an approaching ambulance passes and the corridor clears.
+ */
+window.playClearChime = function() {
+  try {
+    if (!window.ambulanceSiren) return;
+    window.ambulanceSiren.init();
+    const ctx = window.ambulanceSiren.audioCtx;
+    if (!ctx) return;
+
+    const notes = [523.25, 659.25, 783.99]; // C5 -> E5 -> G5
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const startTime = ctx.currentTime + idx * 0.13;
+      const duration = 0.34;
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, startTime);
+
+      gain.gain.setValueAtTime(0.001, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.18, startTime + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startTime);
+      osc.stop(startTime + duration + 0.02);
+    });
+  } catch (e) {}
+};
+
+window.speakRoadClearMessage = function() {
+  if (!window.clearPathVoice || !window.clearPathVoice.isEnabled()) return;
+  const lang = window.clearPathVoice.getLanguage();
+  const msg = lang === 'ta'
+    ? 'பாதை தெளிவாக உள்ளது. வழி விட்டமைக்கு நன்றி.'
+    : 'Road clear. Thank you for giving way.';
+  window.clearPathVoice.speakOnce(msg, lang);
+};
+
 // Guarantee siren/voice stop on exit, and re-acquire Screen Wake Lock when returning to visible tab
 window.addEventListener('beforeunload', () => {
   window.stopAmbulanceAlarm();

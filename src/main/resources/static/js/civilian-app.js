@@ -21,6 +21,9 @@ let civRefreshingPromise = null;
 let civAlertMap    = null;
 let civAmbMarker   = null;
 let civMeMarker    = null;
+let civRouteLine   = null;
+let civRouteHalo   = null;
+let civClearedBannerTimer = null;
 let civMyLat       = null;
 let civMyLon       = null;
 let civActiveAlert = null;    // current alert payload
@@ -57,15 +60,23 @@ const CIV_I18N = {
     dirLabel: 'Direction',
     roadLabel: 'Road',
     statusLabel: 'Status',
+    etaLabel: 'Arriving in',
     approaching: '● Approaching',
     giveWayHtml: '⚠️ <strong>MOVE LEFT AND GIVE WAY SAFELY</strong> — Do not make sudden or unsafe movements.',
     safetyHtml: '<strong>Please give way safely.</strong> Stay calm and pull to the side when clear.',
     mapTitle: 'Live V2V Proximity',
     mapChip: 'LIVE TRACKING',
     dismissBtn: "✓ OK — I'VE GIVEN WAY (STOP ALARM)",
+    roadClearBanner: '✓ Road clear — thank you for giving way',
     switchAlertBtn: 'தமிழ்',
     dirFrom: (d) => 'From ' + d,
-    formatDist: (m) => m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'
+    formatDist: (m) => m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m',
+    formatEta: (sec) => {
+      if (sec == null) return '—';
+      if (sec < 60) return '< 1 min';
+      const mins = Math.max(1, Math.round(sec / 60));
+      return `~${mins} min`;
+    }
   },
   ta: {
     logout: 'வெளியேறு',
@@ -92,12 +103,14 @@ const CIV_I18N = {
     dirLabel: 'திசை',
     roadLabel: 'சாலை',
     statusLabel: 'நிலை',
+    etaLabel: 'வரும் நேரம்',
     approaching: '● நெருங்குகிறது',
     giveWayHtml: '⚠️ <strong>இடதுபுறம் ஒதுங்கி பாதுகாப்பாக வழி விடுங்கள்</strong> — அவசரமாகவோ ஆபத்தான முறையிலோ திருப்ப வேண்டாம்.',
     safetyHtml: '<strong>பாதுகாப்பாக வழி விடுங்கள்.</strong> பதற்றமின்றி பாதை தெளிவானதும் ஓரமாக நிறுத்தவும்.',
     mapTitle: 'நேரலை தொலைவு வரைபடம்',
     mapChip: 'நேரலை',
     dismissBtn: '✓ சரி — வழி விட்டுவிட்டேன் (நிறுத்து)',
+    roadClearBanner: '✓ பாதை தெளிவாக உள்ளது — வழி விட்டமைக்கு நன்றி',
     switchAlertBtn: 'EN',
     dirFrom: (d) => {
       const m = {
@@ -107,7 +120,13 @@ const CIV_I18N = {
       };
       return m[String(d || '').trim().toLowerCase()] || (d || 'அருகில்');
     },
-    formatDist: (m) => m >= 1000 ? (m / 1000).toFixed(1) + ' கி.மீ' : m + ' மீ'
+    formatDist: (m) => m >= 1000 ? (m / 1000).toFixed(1) + ' கி.மீ' : m + ' மீ',
+    formatEta: (sec) => {
+      if (sec == null) return '—';
+      if (sec < 60) return '1 நிமிடத்திற்குள்';
+      const mins = Math.max(1, Math.round(sec / 60));
+      return `சுமார் ${mins} நிமிடம்`;
+    }
   }
 };
 
@@ -719,7 +738,7 @@ function connectCivilianWs() {
         try {
           const payload = JSON.parse(frame.body);
           if (payload.type === 'ALERT_CLEARED' || payload.status === 'EXPIRED' || payload.status === 'PASSED') {
-            dismissCivAlert();
+            dismissCivAlert(false, true);
           }
         } catch (e) { /* ignore */ }
       });
@@ -773,7 +792,7 @@ async function pollCivilianActiveAlerts() {
     if (nextAlert) {
       showCivAlert(nextAlert);
     } else if (civActiveAlert) {
-      dismissCivAlert(false);
+      dismissCivAlert(false, true);
     }
   } catch (e) { /* ignore transient network error */ }
 }
@@ -784,7 +803,7 @@ function onCivilianAlert(frame) {
     if (payload.type === 'AMBULANCE_APPROACHING' || payload.status === 'ACTIVE' || payload.status === 'APPROACHING') {
       showCivAlert(payload);
     } else if (payload.status === 'EXPIRED' || payload.status === 'PASSED' || payload.type === 'ALERT_CLEARED') {
-      dismissCivAlert();
+      dismissCivAlert(false, true);
     }
   } catch (e) { /* ignore */ }
 }
@@ -820,9 +839,12 @@ function showCivAlert(payload) {
   document.getElementById('civSafeState').style.display   = 'none';
   document.getElementById('civAlertState').style.display  = '';
 
-  // Distance
+  // Distance & ETA
   const metres = payload.distance != null ? payload.distance : Math.round((payload.distanceKm || 0) * 1000);
+  const etaSec = payload.etaSeconds != null ? payload.etaSeconds : Math.max(10, Math.round((metres / 1000.0) * 100));
   document.getElementById('civDistanceNum').textContent = civT().formatDist(metres);
+  const etaEl = document.getElementById('civEtaVal');
+  if (etaEl) etaEl.textContent = civT().formatEta(etaSec);
 
   // "Move left and give way" prompt within short distance (<= 1 km / 1000 m)
   const giveWayPrompt = document.getElementById('civGiveWayPrompt');
@@ -837,11 +859,11 @@ function showCivAlert(payload) {
   document.getElementById('civAlertRoad').textContent = payload.roadName || '—';
   document.getElementById('civAlertStatus').textContent = civT().approaching;
 
-  // Map
+  // Map + Road route polyline
   const ambLat = payload.ambulanceLat != null ? payload.ambulanceLat : payload.latitude;
   const ambLon = payload.ambulanceLon != null ? payload.ambulanceLon : payload.longitude;
   if (ambLat != null && ambLon != null) {
-    initCivAlertMap(ambLat, ambLon);
+    initCivAlertMap(ambLat, ambLon, payload.routeCoords);
   }
 
   // Audio siren, spoken voice guidance & vibration (update spoken message smoothly on 4s refresh)
@@ -857,11 +879,12 @@ function showCivAlert(payload) {
   }
 }
 
-function dismissCivAlert(userInitiated = false) {
+function dismissCivAlert(userInitiated = false, roadClearedNaturally = false) {
   if (civAlertExpireTimer) {
     clearTimeout(civAlertExpireTimer);
     civAlertExpireTimer = null;
   }
+  const hadActiveAlert = Boolean(civActiveAlert);
   if (userInitiated && civActiveAlert && civActiveAlert.alertId) {
     civDismissedAlertIds.add(civActiveAlert.alertId);
   }
@@ -874,6 +897,11 @@ function dismissCivAlert(userInitiated = false) {
   const giveWayPrompt = document.getElementById('civGiveWayPrompt');
   if (giveWayPrompt) giveWayPrompt.style.display = 'none';
 
+  if (civAlertMap) {
+    if (civRouteLine) { civAlertMap.removeLayer(civRouteLine); civRouteLine = null; }
+    if (civRouteHalo) { civAlertMap.removeLayer(civRouteHalo); civRouteHalo = null; }
+  }
+
   if (window.stopAmbulanceAlarm) window.stopAmbulanceAlarm();
   else if (window.ambulanceSiren) window.ambulanceSiren.stop();
   else if (window.stopSiren) window.stopSiren();
@@ -884,9 +912,26 @@ function dismissCivAlert(userInitiated = false) {
       navigator.vibrate([]);
     } catch(e){}
   }
+
+  if (roadClearedNaturally && hadActiveAlert && civToken) {
+    showCivRoadClearedBanner();
+    if (window.playClearChime) window.playClearChime();
+    if (window.speakRoadClearMessage) window.speakRoadClearMessage();
+  }
 }
 
-function initCivAlertMap(ambLat, ambLon) {
+function showCivRoadClearedBanner() {
+  const el = document.getElementById('civClearedBanner');
+  if (!el) return;
+  el.textContent = civT().roadClearBanner;
+  el.style.display = 'block';
+  if (civClearedBannerTimer) clearTimeout(civClearedBannerTimer);
+  civClearedBannerTimer = setTimeout(() => {
+    el.style.display = 'none';
+  }, 7000);
+}
+
+function initCivAlertMap(ambLat, ambLon, routeCoords) {
   const mapEl = document.getElementById('civAlertMap');
   if (!mapEl || !window.L) return;
 
@@ -899,6 +944,17 @@ function initCivAlertMap(ambLat, ambLon) {
   }
 
   civAlertMap.setView([centerLat, centerLon], 15);
+
+  if (civRouteLine) { civAlertMap.removeLayer(civRouteLine); civRouteLine = null; }
+  if (civRouteHalo) { civAlertMap.removeLayer(civRouteHalo); civRouteHalo = null; }
+  if (Array.isArray(routeCoords) && routeCoords.length >= 2) {
+    civRouteHalo = L.polyline(routeCoords, {
+      color: '#007AFF', weight: 8, opacity: 0.25, lineCap: 'round', lineJoin: 'round'
+    }).addTo(civAlertMap);
+    civRouteLine = L.polyline(routeCoords, {
+      color: '#FF3B30', weight: 4, opacity: 0.92, lineCap: 'round', lineJoin: 'round'
+    }).addTo(civAlertMap);
+  }
 
   // Ambulance marker (red)
   if (civAmbMarker) civAmbMarker.remove();
@@ -918,6 +974,11 @@ function initCivAlertMap(ambLat, ambLon) {
     });
     civMeMarker = L.marker([civMyLat, civMyLon], { icon: meIcon })
       .bindPopup('Your location').addTo(civAlertMap);
+
+    try {
+      const bounds = L.latLngBounds([[ambLat, ambLon], [civMyLat, civMyLon]]);
+      civAlertMap.fitBounds(bounds.pad(0.28), { maxZoom: 16 });
+    } catch (e) {}
   }
 }
 
@@ -1142,6 +1203,11 @@ function applyCivilianLanguage() {
   setText('civMapChip', t.mapChip);
   setText('civDismissAlertBtn', t.dismissBtn);
   setText('civAlertLangBtn', t.switchAlertBtn);
+  setText('civEtaLabel', t.etaLabel);
+  const clearedEl = document.getElementById('civClearedBanner');
+  if (clearedEl && clearedEl.style.display !== 'none') {
+    clearedEl.textContent = t.roadClearBanner;
+  }
 
   const locEl = document.getElementById('civLocationText');
   if (locEl) {
@@ -1167,7 +1233,11 @@ function applyCivilianLanguage() {
       : Math.round((civActiveAlert.distanceKm || 0) * 1000);
     const travelDir = civActiveAlert.direction || civActiveAlert.compassDirection;
     const fromDir = civActiveAlert.approachingFrom || oppositeDirection(travelDir);
+    const etaSec = civActiveAlert.etaSeconds != null
+      ? civActiveAlert.etaSeconds
+      : Math.max(10, Math.round((metres / 1000.0) * 100));
     setText('civDistanceNum', t.formatDist(metres));
+    setText('civEtaVal', t.formatEta(etaSec));
     setText('civAlertDirection', t.dirFrom(fromDir));
     if (window.speakCivilianAmbulanceAlert && window.clearPathVoice && window.clearPathVoice.isActive) {
       window.clearPathVoice.stop();
