@@ -60,6 +60,7 @@
 
   let hospitalSearchTimer = null;
   let nearbyHospitalsList = [];
+  let hospitalLoadSeq = 0;
 
   document.addEventListener('DOMContentLoaded', () => {
     bindDriverEvents();
@@ -174,24 +175,25 @@
       if (plateIn && driverProfile.vehiclePlate) plateIn.value = driverProfile.vehiclePlate;
     }
 
-    refreshDriverGps(true);
-    loadNearbyHospitalsForDriver();
-    await loadJunctions();
-    connectDriverWebSocket();
-
-    // Check if this driver already has an active trip
+    // Check if this driver already has an active trip BEFORE loading setup chips
     try {
       const res = await fetch('/api/trips/current', {
         headers: { 'Authorization': 'Bearer ' + driverToken }
       });
       if (res.status === 200) {
         const trip = await res.json();
+        await loadJunctions();
+        connectDriverWebSocket();
         activateLiveTripView(trip);
         return;
       }
     } catch (e) {}
 
     showDriverSetupPanel();
+    refreshDriverGps(true);
+    loadNearbyHospitalsForDriver();
+    await loadJunctions();
+    connectDriverWebSocket();
   }
 
   function showDriverSetupPanel() {
@@ -219,16 +221,20 @@
   }
 
   async function loadNearbyHospitalsForDriver() {
+    const seq = ++hospitalLoadSeq;
+    const reqLat = driverLat;
+    const reqLon = driverLon;
     const chipsEl = document.getElementById('driverHospitalQuickChips');
     const hintEl  = document.getElementById('driverHospitalCityHint');
     try {
       const headers = driverToken ? { 'Authorization': 'Bearer ' + driverToken } : {};
-      const res = await fetch(`/api/trips/hospitals?lat=${driverLat}&lon=${driverLon}`, { headers });
-      if (!res.ok) return;
+      const res = await fetch(`/api/trips/hospitals?lat=${reqLat}&lon=${reqLon}`, { headers });
+      if (!res.ok || seq !== hospitalLoadSeq) return;
       const items = await res.json();
+      if (seq !== hospitalLoadSeq) return;
       nearbyHospitalsList = Array.isArray(items) ? items : [];
       if (hintEl) {
-        hintEl.textContent = `Near ${driverLat.toFixed(2)}, ${driverLon.toFixed(2)}`;
+        hintEl.textContent = `Near ${reqLat.toFixed(2)}, ${reqLon.toFixed(2)}`;
       }
       if (!chipsEl) return;
       chipsEl.innerHTML = '';
