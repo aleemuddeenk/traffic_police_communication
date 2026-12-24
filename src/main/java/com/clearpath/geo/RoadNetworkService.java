@@ -26,6 +26,7 @@ public class RoadNetworkService {
     private final Map<String, String> roadCache = new ConcurrentHashMap<>();
     private final Map<String, List<List<Double>>> routeCache = new ConcurrentHashMap<>();
     private final Map<String, List<Map<String, Object>>> searchCache = new ConcurrentHashMap<>();
+    private final Map<String, List<Map<String, Object>>> nearbyHospitalCache = new ConcurrentHashMap<>();
 
     public RoadNetworkService(RestTemplateBuilder restTemplateBuilder, ObjectMapper objectMapper) {
         this.restTemplate = restTemplateBuilder
@@ -253,12 +254,44 @@ public class RoadNetworkService {
     }
 
     /**
-     * Searches hospitals in the Chennai / Tamil Nadu emergency network and via Nominatim.
+     * Searches hospitals in the ambulance's current city/GPS radius (Overpass + Nominatim)
+     * with Tamil Nadu (Chennai, Trichy, Coimbatore, Madurai) curated fallback sorted by distance.
      */
     public List<Map<String, Object>> searchHospitals(String rawQuery) {
+        return searchHospitals(rawQuery, null, null);
+    }
+
+    public List<Map<String, Object>> searchHospitals(String rawQuery, Double refLat, Double refLon) {
         String qLower = rawQuery == null ? "" : rawQuery.trim().toLowerCase(Locale.ROOT);
+        boolean hasRef = refLat != null && refLon != null && !Double.isNaN(refLat) && !Double.isNaN(refLon);
+
+        // 1. If no search text and GPS is known, query real nearby hospitals within 15 km around ambulance
+        if (qLower.isBlank() && hasRef) {
+            List<Map<String, Object>> osmNearby = queryNearbyHospitalsOverpass(refLat, refLon);
+            if (!osmNearby.isEmpty()) {
+                return osmNearby;
+            }
+        }
+
+        // 2. If user typed a hospital query and GPS is known, try Nominatim biased to ambulance's city/viewbox (~25 km)
+        if (!qLower.isBlank() && hasRef) {
+            List<Map<String, Object>> biasedMatches = searchNominatimHospitalsNear(rawQuery.trim(), refLat, refLon);
+            if (!biasedMatches.isEmpty()) {
+                return biasedMatches;
+            }
+        }
+
+        // 3. Curated fallback list covering Chennai, Trichy, Madurai, Coimbatore, Salem
         record HospitalSpot(String name, String address, double lat, double lon) {}
         List<HospitalSpot> knownHospitals = List.of(
+                // Trichy Hospitals
+                new HospitalSpot("Kauvery Hospital", "Tennur High Rd, Trichy", 10.8162, 78.6856),
+                new HospitalSpot("Mahatma Gandhi Memorial Govt. Hospital (GH)", "Puthur, Trichy", 10.8147, 78.6789),
+                new HospitalSpot("Apollo Speciality Hospitals Trichy", "Ariyamangalam, Chennai Bypass Rd, Trichy", 10.8058, 78.7248),
+                new HospitalSpot("G. Viswanathan Speciality Hospital", "Thillai Nagar, Trichy", 10.8225, 78.6820),
+                new HospitalSpot("Frontline Hospital", "Chinthamani, Trichy", 10.8315, 78.6932),
+                new HospitalSpot("Trichy SRM Medical College Hospital", "Irungalur, Trichy", 10.9557, 78.7618),
+                // Chennai Hospitals
                 new HospitalSpot("Sri Ramachandra Medical Centre (SRMC)", "Porur, Chennai", 13.0389, 80.1419),
                 new HospitalSpot("Saveetha Medical College Hospital", "Thandalam, Poonamallee-Bengaluru Hwy", 13.0252, 80.0165),
                 new HospitalSpot("Apollo Speciality Hospital", "Vanagaram, Poonamallee High Rd, Chennai", 13.0586, 80.1510),
@@ -267,7 +300,11 @@ public class RoadNetworkService {
                 new HospitalSpot("Govt. Kilpauk Medical College Hospital", "Poonamallee High Rd, Kilpauk, Chennai", 13.0785, 80.2442),
                 new HospitalSpot("Rajiv Gandhi Govt. General Hospital (GH)", "Park Town, Chennai Central", 13.0815, 80.2768),
                 new HospitalSpot("Apollo Hospitals Greams Road", "Thousand Lights, Chennai", 13.0631, 80.2516),
-                new HospitalSpot("Fortis Malar Hospital", "Gandhi Nagar, Adyar, Chennai", 13.0108, 80.2584)
+                new HospitalSpot("Fortis Malar Hospital", "Gandhi Nagar, Adyar, Chennai", 13.0108, 80.2584),
+                // Other Major TN Cities
+                new HospitalSpot("Government Rajaji Hospital", "Madurai", 9.9277, 78.1338),
+                new HospitalSpot("Coimbatore Medical College Hospital", "Coimbatore", 11.0005, 76.9682),
+                new HospitalSpot("Govt. Mohan Kumaramangalam Hospital", "Salem", 11.6537, 78.1519)
         );
 
         List<Map<String, Object>> matches = new ArrayList<>();
@@ -280,7 +317,18 @@ public class RoadNetworkService {
                 row.put("address", h.address());
                 row.put("latitude", h.lat());
                 row.put("longitude", h.lon());
+                if (hasRef) {
+                    double dKm = haversineKm(refLat, refLon, h.lat(), h.lon());
+                    row.put("distanceKm", Math.round(dKm * 10.0) / 10.0);
+                }
                 matches.add(row);
+            }
+        }
+
+        if (hasRef) {
+            matches.sort(Comparator.comparingDouble(m -> ((Number) m.getOrDefault("distanceKm", 9999.0)).doubleValue()));
+            if (qLower.isBlank() && matches.size() > 6) {
+                matches = new ArrayList<>(matches.subList(0, 6));
             }
         }
 
@@ -291,10 +339,123 @@ public class RoadNetworkService {
                 row.put("address", place.get("displayName"));
                 row.put("latitude", place.get("latitude"));
                 row.put("longitude", place.get("longitude"));
+                if (hasRef && place.get("latitude") instanceof Number plat && place.get("longitude") instanceof Number plon) {
+                    double dKm = haversineKm(refLat, refLon, plat.doubleValue(), plon.doubleValue());
+                    row.put("distanceKm", Math.round(dKm * 10.0) / 10.0);
+                }
                 matches.add(row);
             }
         }
         return matches;
+    }
+
+    private List<Map<String, Object>> queryNearbyHospitalsOverpass(double lat, double lon) {
+        String cacheKey = String.format(Locale.ROOT, "%.2f,%.2f", lat, lon);
+        if (nearbyHospitalCache.containsKey(cacheKey)) {
+            return nearbyHospitalCache.get(cacheKey);
+        }
+
+        try {
+            String query = String.format(Locale.ROOT,
+                    "[out:json][timeout:3];(node[\"amenity\"=\"hospital\"](around:15000,%f,%f);way[\"amenity\"=\"hospital\"](around:15000,%f,%f););out center 25;",
+                    lat, lon, lat, lon);
+            String url = "https://overpass-api.de/api/interpreter?data=" + java.net.URLEncoder.encode(query, "UTF-8");
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("User-Agent", "ClearPath-Ambulance-App/1.0");
+            ResponseEntity<String> res = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), String.class);
+
+            if (res.getStatusCode().is2xxSuccessful() && res.getBody() != null) {
+                JsonNode elements = objectMapper.readTree(res.getBody()).path("elements");
+                Set<String> seenNames = new HashSet<>();
+                List<Map<String, Object>> list = new ArrayList<>();
+                for (JsonNode el : elements) {
+                    JsonNode tags = el.path("tags");
+                    String name = tags.path("name").asText("").trim();
+                    if (name.isBlank()) continue;
+                    String key = name.toLowerCase(Locale.ROOT);
+                    if (!seenNames.add(key)) continue;
+
+                    double hLat = el.has("lat") ? el.path("lat").asDouble(Double.NaN) : el.path("center").path("lat").asDouble(Double.NaN);
+                    double hLon = el.has("lon") ? el.path("lon").asDouble(Double.NaN) : el.path("center").path("lon").asDouble(Double.NaN);
+                    if (Double.isNaN(hLat) || Double.isNaN(hLon)) continue;
+
+                    String addrStreet = tags.path("addr:street").asText("");
+                    String addrCity = tags.path("addr:city").asText(tags.path("addr:suburb").asText("Nearby Hospital"));
+                    String address = !addrStreet.isBlank() ? addrStreet + ", " + addrCity : addrCity;
+                    double dKm = haversineKm(lat, lon, hLat, hLon);
+
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("name", name);
+                    row.put("address", address);
+                    row.put("latitude", hLat);
+                    row.put("longitude", hLon);
+                    row.put("distanceKm", Math.round(dKm * 10.0) / 10.0);
+                    list.add(row);
+                }
+                list.sort(Comparator.comparingDouble(m -> ((Number) m.get("distanceKm")).doubleValue()));
+                if (list.size() > 8) {
+                    list = new ArrayList<>(list.subList(0, 8));
+                }
+                if (!list.isEmpty()) {
+                    nearbyHospitalCache.put(cacheKey, list);
+                    return list;
+                }
+            }
+        } catch (Exception ex) {
+            log.debug("Overpass nearby hospitals fallback: {}", ex.getMessage());
+        }
+        return Collections.emptyList();
+    }
+
+    private List<Map<String, Object>> searchNominatimHospitalsNear(String query, double lat, double lon) {
+        try {
+            double left = lon - 0.28, right = lon + 0.28, top = lat + 0.28, bottom = lat - 0.28;
+            String encoded = java.net.URLEncoder.encode(query + " hospital", "UTF-8");
+            String url = String.format(Locale.ROOT,
+                    "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=in&bounded=1&viewbox=%.4f,%.4f,%.4f,%.4f&q=%s",
+                    left, top, right, bottom, encoded);
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("User-Agent", "ClearPath-Ambulance-App/1.0");
+            ResponseEntity<String> res = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), String.class);
+            if (res.getStatusCode().is2xxSuccessful() && res.getBody() != null) {
+                JsonNode arr = objectMapper.readTree(res.getBody());
+                if (arr.isArray() && !arr.isEmpty()) {
+                    List<Map<String, Object>> results = new ArrayList<>();
+                    for (JsonNode item : arr) {
+                        double hLat = item.path("lat").asDouble(Double.NaN);
+                        double hLon = item.path("lon").asDouble(Double.NaN);
+                        String display = item.path("display_name").asText("");
+                        String name = item.path("name").asText("");
+                        if (Double.isNaN(hLat) || Double.isNaN(hLon) || display.isBlank()) continue;
+                        String shortName = !name.isBlank() ? name : display.split(",")[0].trim();
+                        double dKm = haversineKm(lat, lon, hLat, hLon);
+                        Map<String, Object> row = new LinkedHashMap<>();
+                        row.put("name", shortName);
+                        row.put("address", display);
+                        row.put("latitude", hLat);
+                        row.put("longitude", hLon);
+                        row.put("distanceKm", Math.round(dKm * 10.0) / 10.0);
+                        results.add(row);
+                    }
+                    results.sort(Comparator.comparingDouble(m -> ((Number) m.get("distanceKm")).doubleValue()));
+                    if (!results.isEmpty()) {
+                        return results;
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.debug("Nominatim nearby hospital search fallback: {}", ex.getMessage());
+        }
+        return Collections.emptyList();
+    }
+
+    private double haversineKm(double lat1, double lon1, double lat2, double lon2) {
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 6371.0088 * 2.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a));
     }
 
     private double[] projectLatLon(double latDeg, double lonDeg, double bearingDeg, double distanceKm) {

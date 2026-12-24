@@ -36,9 +36,11 @@ public class TripController {
 
     @GetMapping("/hospitals")
     public ResponseEntity<List<Map<String, Object>>> searchHospitals(
-            @RequestParam(value = "q", defaultValue = "") String query
+            @RequestParam(value = "q", defaultValue = "") String query,
+            @RequestParam(value = "lat", required = false) Double lat,
+            @RequestParam(value = "lon", required = false) Double lon
     ) {
-        return ResponseEntity.ok(roadNetworkService.searchHospitals(query));
+        return ResponseEntity.ok(roadNetworkService.searchHospitals(query, lat, lon));
     }
 
     @PostMapping("/start")

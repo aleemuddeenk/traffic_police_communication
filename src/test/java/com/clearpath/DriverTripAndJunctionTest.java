@@ -176,4 +176,17 @@ class DriverTripAndJunctionTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string("CLEAR"));
     }
+
+    @Test
+    @DisplayName("Nearby hospital endpoint returns Trichy hospitals when ambulance GPS is in Trichy")
+    void testNearbyHospitalsTrichy() throws Exception {
+        MvcResult res = mockMvc.perform(get("/api/trips/hospitals?lat=10.8150&lon=78.6850"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode arr = objectMapper.readTree(res.getResponse().getContentAsString());
+        assertTrue(arr.isArray() && !arr.isEmpty(), "Should return nearby hospitals for Trichy coordinates");
+        double firstLat = arr.get(0).path("latitude").asDouble();
+        assertTrue(firstLat > 10.5 && firstLat < 11.2,
+                "Nearest hospital for Trichy GPS must be in Trichy region, got lat=" + firstLat);
+    }
 }

@@ -54,8 +54,8 @@ public class SecurityConfig {
                 ).permitAll()
                 // Public auth & health endpoints (police + civilian OTP + driver + keep-warm ping)
                 .requestMatchers("/api/auth/**", "/api/health").permitAll()
-                // ESP32 Junction polling & read status endpoints
-                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/junctions/**").permitAll()
+                // Public hospital directory search & ESP32 Junction polling endpoints
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/junctions/**", "/api/trips/hospitals").permitAll()
                 // WebSocket connection handshakes
                 .requestMatchers("/ws/**", "/ws-direct/**").permitAll()
                 // Ambulance Driver trip creation & live GPS streaming restricted strictly to Ambulance Drivers

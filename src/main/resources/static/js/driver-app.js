@@ -48,7 +48,8 @@
   window.setDriverSeverity = setDriverSeverity;
   window.selectHospitalByName = async function (query) {
     try {
-      const res = await fetch('/api/trips/hospitals?q=' + encodeURIComponent(query));
+      const headers = driverToken ? { 'Authorization': 'Bearer ' + driverToken } : {};
+      const res = await fetch(`/api/trips/hospitals?q=${encodeURIComponent(query)}&lat=${driverLat}&lon=${driverLon}`, { headers });
       if (!res.ok) return;
       const list = await res.json();
       if (Array.isArray(list) && list.length > 0) {
@@ -56,6 +57,9 @@
       }
     } catch (e) {}
   };
+
+  let hospitalSearchTimer = null;
+  let nearbyHospitalsList = [];
 
   document.addEventListener('DOMContentLoaded', () => {
     bindDriverEvents();
@@ -72,9 +76,22 @@
     document.getElementById('driverLogoutBtn')?.addEventListener('click', handleDriverLogout);
     document.getElementById('driverUseGpsBtn')?.addEventListener('click', refreshDriverGps);
     document.getElementById('driverHospitalSearchBtn')?.addEventListener('click', handleHospitalSearch);
-    document.getElementById('driverHospitalSearchInput')?.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); handleHospitalSearch(); }
-    });
+    const hospIn = document.getElementById('driverHospitalSearchInput');
+    if (hospIn) {
+      hospIn.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); handleHospitalSearch(); }
+      });
+      hospIn.addEventListener('input', () => {
+        clearTimeout(hospitalSearchTimer);
+        const val = hospIn.value.trim();
+        if (val.length >= 2) {
+          hospitalSearchTimer = setTimeout(() => handleHospitalSearch(), 350);
+        } else {
+          const box = document.getElementById('driverHospitalResults');
+          if (box) box.style.display = 'none';
+        }
+      });
+    }
     document.getElementById('driverStartTripBtn')?.addEventListener('click', handleStartTrip);
     document.getElementById('driverCompleteTripBtn')?.addEventListener('click', () => handleEndTrip('complete'));
     document.getElementById('driverCancelTripBtn')?.addEventListener('click', () => handleEndTrip('cancel'));
@@ -158,6 +175,7 @@
     }
 
     refreshDriverGps(true);
+    loadNearbyHospitalsForDriver();
     await loadJunctions();
     connectDriverWebSocket();
 
@@ -192,11 +210,38 @@
       driverLon = pos.coords.longitude;
       const lbl = document.getElementById('driverGpsLabel');
       if (lbl) lbl.textContent = `${driverLat.toFixed(4)}, ${driverLon.toFixed(4)} (Live GPS)`;
+      loadNearbyHospitalsForDriver();
     }, err => {
       if (!silent && typeof showToast === 'function') {
-        showToast('GPS unavailable — using Poonamallee coordinates.');
+        showToast('GPS unavailable — using default coordinates.');
       }
     }, { enableHighAccuracy: true, timeout: 6000 });
+  }
+
+  async function loadNearbyHospitalsForDriver() {
+    const chipsEl = document.getElementById('driverHospitalQuickChips');
+    const hintEl  = document.getElementById('driverHospitalCityHint');
+    try {
+      const headers = driverToken ? { 'Authorization': 'Bearer ' + driverToken } : {};
+      const res = await fetch(`/api/trips/hospitals?lat=${driverLat}&lon=${driverLon}`, { headers });
+      if (!res.ok) return;
+      const items = await res.json();
+      nearbyHospitalsList = Array.isArray(items) ? items : [];
+      if (hintEl) {
+        hintEl.textContent = `Near ${driverLat.toFixed(2)}, ${driverLon.toFixed(2)}`;
+      }
+      if (!chipsEl) return;
+      chipsEl.innerHTML = '';
+      nearbyHospitalsList.slice(0, 5).forEach(h => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sim-btn' + (selectedHospital && selectedHospital.name === h.name ? ' active' : '');
+        const distTxt = h.distanceKm != null ? ` (${h.distanceKm} km)` : '';
+        btn.textContent = h.name + distTxt;
+        btn.onclick = () => pickHospital(h);
+        chipsEl.appendChild(btn);
+      });
+    } catch (e) {}
   }
 
   async function handleHospitalSearch() {
@@ -204,7 +249,8 @@
     const box = document.getElementById('driverHospitalResults');
     if (!box) return;
     try {
-      const res = await fetch('/api/trips/hospitals?q=' + encodeURIComponent(q));
+      const headers = driverToken ? { 'Authorization': 'Bearer ' + driverToken } : {};
+      const res = await fetch(`/api/trips/hospitals?q=${encodeURIComponent(q)}&lat=${driverLat}&lon=${driverLon}`, { headers });
       const items = res.ok ? await res.json() : [];
       box.innerHTML = '';
       if (!items.length) {
@@ -217,7 +263,8 @@
         btn.type = 'button';
         btn.className = 'picker-search-item';
         const strong = document.createElement('strong');
-        strong.textContent = h.name;
+        const distTxt = h.distanceKm != null ? ` · ${h.distanceKm} km` : '';
+        strong.textContent = h.name + distTxt;
         const span = document.createElement('span');
         span.textContent = h.address || '';
         btn.appendChild(strong);
@@ -233,19 +280,47 @@
   }
 
   function pickHospital(h) {
+    if (!h || h.latitude == null || h.longitude == null) return;
     selectedHospital = h;
     const box = document.getElementById('driverSelectedHospitalBox');
     const nameEl = document.getElementById('driverSelectedHospitalName');
     const addrEl = document.getElementById('driverSelectedHospitalAddr');
-    if (nameEl) nameEl.textContent = h.name;
-    if (addrEl) addrEl.textContent = `${h.address || ''} (${Number(h.latitude).toFixed(4)}, ${Number(h.longitude).toFixed(4)})`;
-    if (box) box.style.display = 'block';
+    const searchEl = document.getElementById('driverHospitalSearchInput');
+    const resultsBox = document.getElementById('driverHospitalResults');
+    if (nameEl) nameEl.textContent = '✓ ' + h.name;
+    const distTxt = h.distanceKm != null ? `${h.distanceKm} km away · ` : '';
+    if (addrEl) addrEl.textContent = `${distTxt}${h.address || ''} (${Number(h.latitude).toFixed(4)}, ${Number(h.longitude).toFixed(4)})`;
+    if (box) {
+      box.style.display = 'block';
+      box.style.background = '#E9FAEE';
+      box.style.borderColor = '#34C759';
+    }
+    if (searchEl) searchEl.value = h.name;
+    if (resultsBox) resultsBox.style.display = 'none';
+    document.querySelectorAll('#driverHospitalQuickChips .sim-btn').forEach(b => {
+      b.style.borderColor = b.textContent.startsWith(h.name) ? '#34C759' : '';
+      b.style.background  = b.textContent.startsWith(h.name) ? '#E9FAEE' : '';
+    });
   }
 
   async function handleStartTrip() {
     if (!selectedHospital) {
+      const typed = (document.getElementById('driverHospitalSearchInput')?.value || '').trim();
+      if (typed.length >= 2) {
+        try {
+          const r = await fetch(`/api/trips/hospitals?q=${encodeURIComponent(typed)}&lat=${driverLat}&lon=${driverLon}`);
+          if (r.ok) {
+            const list = await r.json();
+            if (Array.isArray(list) && list.length > 0) {
+              pickHospital(list[0]);
+            }
+          }
+        } catch (e) {}
+      }
+    }
+    if (!selectedHospital) {
       if (typeof showCustomAlert === 'function') {
-        await showCustomAlert({ title: 'Select Hospital', message: 'Please choose a destination hospital first.', tone: 'danger' });
+        await showCustomAlert({ title: 'Select Hospital', message: 'Tap one of the nearby hospital chips or search and pick a hospital first.', tone: 'danger' });
       }
       return;
     }

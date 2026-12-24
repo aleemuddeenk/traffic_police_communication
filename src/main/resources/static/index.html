@@ -1068,16 +1068,16 @@
       </div>
 
       <div class="driver-card">
-        <div class="driver-card-title">2. Destination Hospital</div>
+        <div class="driver-card-title" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span>2. Destination Hospital</span>
+          <span id="driverHospitalCityHint" style="font-size:0.74rem;font-weight:600;color:var(--blue);">Showing nearby hospitals</span>
+        </div>
         <div class="picker-search-row" style="margin-bottom:8px;">
-          <input type="text" id="driverHospitalSearchInput" class="picker-search-input" placeholder="Search hospital (e.g. SRMC, Apollo, Saveetha...)" autocomplete="off">
+          <input type="text" id="driverHospitalSearchInput" class="picker-search-input" placeholder="Search hospital near you (e.g. Kauvery, Apollo, GH...)" autocomplete="off">
           <button type="button" id="driverHospitalSearchBtn" class="picker-search-btn">Search</button>
         </div>
         <div id="driverHospitalQuickChips" class="driver-chip-row">
-          <button type="button" class="sim-btn" onclick="selectHospitalByName('Sri Ramachandra')">SRMC Porur</button>
-          <button type="button" class="sim-btn" onclick="selectHospitalByName('Saveetha')">Saveetha Hwy</button>
-          <button type="button" class="sim-btn" onclick="selectHospitalByName('Apollo Speciality')">Apollo Vanagaram</button>
-          <button type="button" class="sim-btn" onclick="selectHospitalByName('Kilpauk')">KMC Kilpauk</button>
+          <span style="font-size:0.8rem;color:var(--ink-3);">Loading hospitals near your GPS…</span>
         </div>
         <div id="driverHospitalResults" class="picker-search-results" style="display:none;margin-top:8px;"></div>
         <div id="driverSelectedHospitalBox" class="driver-selected-hospital" style="display:none;">
@@ -1200,6 +1200,6 @@
   <script src="/js/login-canvas.js?v=20261214a"></script>
   <script src="/js/ui-extras.js?v=20261214a"></script>
   <script src="/js/civilian-app.js?v=20261224a"></script>
-  <script src="/js/driver-app.js?v=20261224b"></script>
+  <script src="/js/driver-app.js?v=20261224c"></script>
 </body>
 </html>

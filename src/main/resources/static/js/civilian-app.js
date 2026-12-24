@@ -138,6 +138,7 @@ function civT() {
    SCREEN NAVIGATION  (global — called from onclick / police code)
 ─────────────────────────────────────────────────────────────── */
 function showRoleChooser() {
+  document.documentElement.classList.remove('cp-restore-screen');
   sessionStorage.setItem('clearpath_ui_screen', 'roleChooserScreen');
   hideAllScreens();
   show('roleChooserScreen');
