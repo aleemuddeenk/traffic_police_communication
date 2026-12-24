@@ -556,7 +556,10 @@ document.getElementById('civSendOtpBtn')?.addEventListener('click', async () => 
     const data = await res.json();
 
     if (!res.ok) {
-      showCivError(data.message || 'Could not send verification code. Please try again.');
+      const msg = (res.status === 502 && !email)
+        ? 'Live email verification is active on this server. Please enter your email address above to receive the 6-digit code.'
+        : (data.message || 'Could not send verification code. Please try again.');
+      showCivError(msg);
       setBtn('civSendOtpBtn', 'Send Verification Code', false);
       return;
     }

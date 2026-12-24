@@ -771,7 +771,7 @@ async function handleConfirmPoliceLocation() {
   };
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const abortTimer = controller ? setTimeout(() => controller.abort(), 12000) : null;
+  const abortTimer = controller ? setTimeout(() => controller.abort(), 25000) : null;
 
   try {
     const res = await fetch('/api/location/confirm', {
