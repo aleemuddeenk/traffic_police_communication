@@ -52,14 +52,20 @@ public class SecurityConfig {
                     "/favicon.ico",
                     "/favicon.svg"
                 ).permitAll()
-                // Public auth & health endpoints (police + civilian OTP + keep-warm ping)
+                // Public auth & health endpoints (police + civilian OTP + driver + keep-warm ping)
                 .requestMatchers("/api/auth/**", "/api/health").permitAll()
+                // ESP32 Junction polling & read status endpoints
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/junctions/**").permitAll()
                 // WebSocket connection handshakes
                 .requestMatchers("/ws/**", "/ws-direct/**").permitAll()
+                // Ambulance Driver trip creation & live GPS streaming restricted strictly to Ambulance Drivers
+                .requestMatchers("/api/trips/start", "/api/trips/*/location", "/api/trips/*/complete", "/api/trips/*/cancel").hasAnyRole("AMBULANCE", "DRIVER")
                 // Ambulance reporting, editing, and alert dispatch strictly restricted to Police
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/alerts/**", "/api/ambulance/**").hasAnyRole("OFFICER", "POLICE")
                 .requestMatchers("/api/duty/**", "/api/location/confirm").hasAnyRole("OFFICER", "POLICE")
-                // Location reporting (both Civilian and Police roles can send live location updates)
+                // Junction management/testing allowed for Police & Ambulance Drivers (blocked for Civilians)
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/junctions/**").hasAnyRole("OFFICER", "POLICE", "AMBULANCE", "DRIVER")
+                // Location reporting (Civilian, Police, and Ambulance Driver roles)
                 .requestMatchers("/api/location/**", "/api/civilian/location/**").authenticated()
                 // All other business endpoints require authenticated session
                 .anyRequest().authenticated()

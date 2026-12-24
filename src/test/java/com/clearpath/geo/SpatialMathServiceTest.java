@@ -172,4 +172,31 @@ class SpatialMathServiceTest {
         assertEquals("W", spatialMathService.degreesToCompass(271.0));
         assertEquals("NW", spatialMathService.degreesToCompass(315.0));
     }
+
+    @Test
+    @DisplayName("Route corridor accepts curved-road users and rejects parallel side-road or passed users")
+    void testRouteCorridorMatching() {
+        // Curved L-shaped route: North 1 km then East 1 km (curves 90 deg!)
+        java.util.List<java.util.List<Double>> route = java.util.List.of(
+                java.util.List.of(13.0000, 80.1000), // start
+                java.util.List.of(13.0090, 80.1000), // 1 km North
+                java.util.List.of(13.0090, 80.1090)  // 1 km East around curve
+        );
+
+        // User directly on the East segment after the 90 deg turn MUST be eligible
+        SpatialMathService.TargetCheckResult onCurve = spatialMathService.evaluateRouteCorridorTarget(
+                route, 0, 13.0000, 80.1000, 13.0090, 80.1045, 5.0, 0.20);
+        assertTrue(onCurve.isEligible(), "User along forward curved route must receive alert");
+        assertTrue(onCurve.distanceKm() >= 1.3 && onCurve.distanceKm() <= 1.7);
+
+        // User on parallel road ~600m West of North segment (would fail parallel noise check) must be REJECTED
+        SpatialMathService.TargetCheckResult parallelRoad = spatialMathService.evaluateRouteCorridorTarget(
+                route, 0, 13.0000, 80.1000, 13.0050, 80.0940, 5.0, 0.20);
+        assertFalse(parallelRoad.isEligible(), "User 600m off to side on parallel road must NOT be alerted");
+
+        // Once ambulance passes segment 0 and is on segment 1 heading East, user back at start is EXCLUDED
+        SpatialMathService.TargetCheckResult alreadyPassed = spatialMathService.evaluateRouteCorridorTarget(
+                route, 1, 13.0090, 80.1020, 13.0020, 80.1000, 5.0, 0.20);
+        assertFalse(alreadyPassed.isEligible(), "User behind ambulance on passed segment must be cleared");
+    }
 }

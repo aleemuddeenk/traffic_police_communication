@@ -18,11 +18,11 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
   <!-- App stylesheet -->
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261215d">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261224a">
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v28') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v29') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -109,6 +109,32 @@
                 <span class="role-badge role-badge-red">Alerts</span>
               </div>
               <div class="role-chooser-desc">Share your live location quietly and receive instant alerts when an ambulance approaches.</div>
+            </div>
+            <div class="role-chevron" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                <path d="M7.5 4.5l5.5 5.5-5.5 5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+          </div>
+        </button>
+
+        <button type="button" class="role-chooser-card" id="chooseDriverBtn" onclick="showDriverLogin()">
+          <div class="role-card-row">
+            <div class="role-icon-box role-icon-green">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 17h4V5H2v12h3"/>
+                <path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/>
+                <circle cx="7.5" cy="17.5" r="2.5"/>
+                <circle cx="17.5" cy="17.5" r="2.5"/>
+                <path d="M8 9v4M6 11h4"/>
+              </svg>
+            </div>
+            <div class="role-card-body">
+              <div class="role-card-title-row">
+                <span class="role-chooser-label">Ambulance Driver</span>
+                <span class="role-badge role-badge-green">Live Trip</span>
+              </div>
+              <div class="role-chooser-desc">Pick destination hospital, stream live GPS corridor alerts, and auto-trigger smart traffic lights.</div>
             </div>
             <div class="role-chevron" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
@@ -930,6 +956,215 @@
 
   </div>
 
+  <!-- ═══════════════════════════════════════════════════════
+       DRIVER SCREEN A: AMBULANCE DRIVER LOGIN
+       ═══════════════════════════════════════════════════════ -->
+  <div id="driverLoginScreen" class="screen screen-login screen-auth-single" aria-label="Ambulance Driver login" style="display:none;">
+    <div class="login-pane-form">
+      <div class="login-topbar">
+        <button type="button" class="login-back-btn" style="margin-bottom:0;" onclick="showRoleChooser()">← Back</button>
+        <div class="login-brand" style="margin-bottom:0;">
+          <div class="brand-badge-box role-icon-green" style="width:36px;height:36px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 9v4M6 11h4"/>
+              <rect x="2" y="5" width="14" height="12" rx="2"/>
+              <path d="M16 9h3l3 3v5h-6"/>
+            </svg>
+          </div>
+          <div style="text-align:right;">
+            <div class="login-brand-name">ClearPath</div>
+            <div class="login-brand-sub">Ambulance Driver Unit</div>
+          </div>
+        </div>
+      </div>
+
+      <h1 class="login-heading" style="margin-top:24px;">Ambulance Driver login</h1>
+      <p class="login-subtext">Start a live hospital corridor trip so vehicles and smart traffic signals clear ahead automatically.</p>
+
+      <div id="driverLoginErrorMsg" class="login-error" role="alert" hidden></div>
+
+      <div class="auth-form-card">
+        <form id="driverLoginForm" onsubmit="return false;" novalidate>
+          <div class="field-group">
+            <label class="field-label" for="driverIdInput">Driver ID</label>
+            <input type="text" id="driverIdInput" class="field-input" placeholder="e.g. AMB-101" value="AMB-101" required autocomplete="username">
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="driverPasswordInput">Password</label>
+            <input type="password" id="driverPasswordInput" class="field-input" placeholder="Enter password" value="password123" required autocomplete="current-password">
+          </div>
+
+          <button type="button" id="driverLoginBtn" class="btn-primary-lg" style="margin-bottom:0;">
+            Enter Driver Console →
+          </button>
+        </form>
+      </div>
+
+      <div class="dev-toggle-wrap dev-shortcuts-card">
+        <button type="button" class="dev-toggle-btn" id="driverDevToggleBtn" aria-expanded="false" aria-controls="driverDevSelector">
+          <span class="dev-toggle-label">⚡ Demo Driver accounts</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div id="driverDevSelector" class="dev-selector" hidden>
+          <div class="demo-pills">
+            <button type="button" class="demo-pill" onclick="fillDriverCredentials('AMB-101')">
+              <div><strong>AMB-101</strong> <span>— Karthik Vel (ALS · TN-12-G-1080)</span></div>
+              <span class="demo-arrow">→</span>
+            </button>
+            <button type="button" class="demo-pill" onclick="fillDriverCredentials('AMB-102')">
+              <div><strong>AMB-102</strong> <span>— Manikandan R (BLS · TN-01-G-1085)</span></div>
+              <span class="demo-arrow">→</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       DRIVER SCREEN B: START TRIP & LIVE CORRIDOR CONSOLE
+       ═══════════════════════════════════════════════════════ -->
+  <div id="driverDashScreen" class="screen civ-dash" aria-label="Ambulance driver dashboard" style="display:none;">
+    <header class="app-header app-header-navy" role="banner">
+      <div class="header-brand">
+        <div class="brand-badge-sm" style="background:#34C759;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+        </div>
+        <span class="header-brand-name">ClearPath · Driver</span>
+      </div>
+      <div id="driverStatusChip" class="status-chip status-chip-navy" role="status">
+        <span class="status-dot"></span>
+        <span id="driverStatusText">Standby</span>
+      </div>
+      <button type="button" id="driverLogoutBtn" class="btn-logout">Logout</button>
+    </header>
+
+    <!-- Panel 1: Start Trip Setup -->
+    <main id="driverSetupPanel" class="home-main driver-main">
+      <section class="profile-section" aria-label="Driver profile">
+        <div class="role-icon-box role-icon-green" style="width:48px;height:48px;flex-shrink:0;">🚑</div>
+        <div class="profile-info">
+          <div id="driverTypeDisplay" class="profile-rank">Advanced Life Support (ALS)</div>
+          <h2 id="driverNameDisplay" class="profile-name">Karthik Vel</h2>
+          <div class="profile-meta">
+            Plate <strong id="driverPlateDisplay">TN-12-G-1080</strong> &nbsp;·&nbsp; <span id="driverIdDisplay">AMB-101</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="driver-card">
+        <div class="driver-card-title">1. Current Ambulance Position</div>
+        <div class="driver-gps-row">
+          <span id="driverGpsLabel" class="tabular-nums">13.0489, 80.1084 (Poonamallee)</span>
+          <button type="button" id="driverUseGpsBtn" class="btn-secondary-xs">📡 Live GPS</button>
+        </div>
+      </div>
+
+      <div class="driver-card">
+        <div class="driver-card-title">2. Destination Hospital</div>
+        <div class="picker-search-row" style="margin-bottom:8px;">
+          <input type="text" id="driverHospitalSearchInput" class="picker-search-input" placeholder="Search hospital (e.g. SRMC, Apollo, Saveetha...)" autocomplete="off">
+          <button type="button" id="driverHospitalSearchBtn" class="picker-search-btn">Search</button>
+        </div>
+        <div id="driverHospitalQuickChips" class="driver-chip-row">
+          <button type="button" class="sim-btn" onclick="selectHospitalByName('Sri Ramachandra')">SRMC Porur</button>
+          <button type="button" class="sim-btn" onclick="selectHospitalByName('Saveetha')">Saveetha Hwy</button>
+          <button type="button" class="sim-btn" onclick="selectHospitalByName('Apollo Speciality')">Apollo Vanagaram</button>
+          <button type="button" class="sim-btn" onclick="selectHospitalByName('Kilpauk')">KMC Kilpauk</button>
+        </div>
+        <div id="driverHospitalResults" class="picker-search-results" style="display:none;margin-top:8px;"></div>
+        <div id="driverSelectedHospitalBox" class="driver-selected-hospital" style="display:none;">
+          <strong id="driverSelectedHospitalName">—</strong>
+          <span id="driverSelectedHospitalAddr">—</span>
+        </div>
+      </div>
+
+      <div class="driver-card">
+        <div class="driver-card-title">3. Patient Details <span class="driver-privacy-tag">🔒 Hospital-only · Hidden from civilians</span></div>
+        <div class="driver-severity-row" role="group" aria-label="Patient severity">
+          <button type="button" class="driver-sev-btn active" data-sev="CRITICAL" onclick="setDriverSeverity('CRITICAL')">🔴 CRITICAL</button>
+          <button type="button" class="driver-sev-btn" data-sev="SERIOUS" onclick="setDriverSeverity('SERIOUS')">🟠 SERIOUS</button>
+          <button type="button" class="driver-sev-btn" data-sev="STABLE" onclick="setDriverSeverity('STABLE')">🟢 STABLE</button>
+        </div>
+        <div class="driver-form-grid">
+          <div class="field-group" style="margin-bottom:8px;">
+            <label class="field-label" for="driverPatientCondition">Condition</label>
+            <select id="driverPatientCondition" class="field-input">
+              <option value="Accident / Trauma">Accident / Trauma</option>
+              <option value="Cardiac / Heart Emergency">Cardiac / Heart Emergency</option>
+              <option value="Stroke">Stroke</option>
+              <option value="Maternity / Labor">Maternity / Labor</option>
+              <option value="Respiratory Distress">Respiratory Distress</option>
+              <option value="Other Critical">Other Critical</option>
+            </select>
+          </div>
+          <div class="field-group" style="margin-bottom:8px;">
+            <label class="field-label" for="driverTripPlateInput">Ambulance Plate</label>
+            <input type="text" id="driverTripPlateInput" class="field-input" value="TN-12-G-1080">
+          </div>
+          <div class="field-group" style="margin-bottom:8px;">
+            <label class="field-label" for="driverPatientName">Patient Name (Optional)</label>
+            <input type="text" id="driverPatientName" class="field-input" placeholder="Optional">
+          </div>
+          <div class="field-group" style="margin-bottom:8px;">
+            <label class="field-label" for="driverPatientAge">Age (Optional)</label>
+            <input type="number" id="driverPatientAge" class="field-input" placeholder="e.g. 45" min="0" max="120">
+          </div>
+        </div>
+        <div class="field-group" style="margin-bottom:0;">
+          <label class="field-label" for="driverPatientNotes">Hospital ER Notes (Optional)</label>
+          <input type="text" id="driverPatientNotes" class="field-input" placeholder="e.g. Needs oxygen / trauma bay ready">
+        </div>
+      </div>
+
+      <button type="button" id="driverStartTripBtn" class="btn-start-duty" style="background:#FF3B30;width:100%;">
+        🚑 Start Trip &amp; Clear Route Corridor
+      </button>
+    </main>
+
+    <!-- Panel 2: Active Live Trip Console -->
+    <main id="driverActivePanel" class="driver-active-main" style="display:none;">
+      <div class="driver-live-banner">
+        <div>
+          <div class="driver-live-kicker">LIVE CORRIDOR ACTIVE</div>
+          <div id="driverLiveHospitalName" class="driver-live-title">Destination Hospital</div>
+          <div id="driverLiveRoadLabel" class="driver-live-sub">Resolving live road…</div>
+        </div>
+        <div class="driver-live-metrics">
+          <div id="driverLiveRemainingKm" class="driver-metric-big tabular-nums">— km</div>
+          <div id="driverLiveEta" class="driver-metric-sub">ETA —</div>
+        </div>
+      </div>
+
+      <div id="driverTripMap" class="driver-trip-map" role="application" aria-label="Live ambulance route map"></div>
+
+      <div class="driver-stats-strip">
+        <div class="driver-stat-pill">👮 <strong id="driverOfficersNotified">0</strong> Police ahead</div>
+        <div class="driver-stat-pill">🚗 <strong id="driverCiviliansNotified">0</strong> Civilians ahead</div>
+      </div>
+
+      <div class="driver-card" style="margin-bottom:10px;">
+        <div class="driver-card-title" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>🚦 Smart Traffic Signals (ESP32 / 150m Trigger)</span>
+          <button type="button" id="driverSimulateStepBtn" class="btn-secondary-xs">▶ Step Along Route</button>
+        </div>
+        <div id="driverJunctionStrip" class="driver-junction-strip">Loading junctions…</div>
+      </div>
+
+      <div class="driver-active-actions">
+        <button type="button" id="driverCompleteTripBtn" class="btn-start-duty" style="background:#34C759;flex:1;">
+          ✓ Arrived at Hospital (End Trip)
+        </button>
+        <button type="button" id="driverCancelTripBtn" class="btn-ghost" style="width:auto;padding:0 18px;">
+          Cancel
+        </button>
+      </div>
+    </main>
+  </div>
+
   <!-- Custom In-App Apple-style Dialog (replaces browser alert/confirm) -->
   <div id="cpDialogOverlay" class="cp-dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="cpDialogTitle" aria-describedby="cpDialogMessage">
     <div class="cp-dialog-card">
@@ -954,9 +1189,10 @@
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
   <script src="/js/audio-siren.js?v=20261215a"></script>
-  <script src="/js/clearpath-app.js?v=20261215d"></script>
+  <script src="/js/clearpath-app.js?v=20261224a"></script>
   <script src="/js/login-canvas.js?v=20261214a"></script>
   <script src="/js/ui-extras.js?v=20261214a"></script>
-  <script src="/js/civilian-app.js?v=20261215a"></script>
+  <script src="/js/civilian-app.js?v=20261224a"></script>
+  <script src="/js/driver-app.js?v=20261224a"></script>
 </body>
 </html>

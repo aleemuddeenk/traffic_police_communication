@@ -8,6 +8,7 @@ import com.clearpath.repository.OfficerRepository;
 import com.clearpath.security.CustomUserDetailsService;
 import com.clearpath.service.AlertService;
 import com.clearpath.service.CivilianLookupService;
+import com.clearpath.service.TripService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -27,15 +29,18 @@ public class AlertController {
     private final AlertService alertService;
     private final OfficerRepository officerRepository;
     private final CivilianLookupService civilianLookupService;
+    private final TripService tripService;
 
     public AlertController(
             AlertService alertService,
             OfficerRepository officerRepository,
-            CivilianLookupService civilianLookupService
+            CivilianLookupService civilianLookupService,
+            TripService tripService
     ) {
         this.alertService = alertService;
         this.officerRepository = officerRepository;
         this.civilianLookupService = civilianLookupService;
+        this.tripService = tripService;
     }
 
     @PostMapping({"", "/report"})
@@ -160,13 +165,21 @@ public class AlertController {
             String username = userDetails.getUsername();
             if (username != null && username.startsWith(CustomUserDetailsService.CIVILIAN_PREFIX)) {
                 return civilianLookupService.findByIdentifier(username)
-                        .map(c -> ResponseEntity.ok(alertService.getActiveAlertsForCivilian(c)))
+                        .map(c -> {
+                            List<AlertResponseDto> merged = new ArrayList<>();
+                            merged.addAll(tripService.getActiveTripAlertsForCivilian(c));
+                            merged.addAll(alertService.getActiveAlertsForCivilian(c));
+                            return ResponseEntity.ok(merged);
+                        })
                         .orElseGet(() -> ResponseEntity.ok(Collections.emptyList()));
             }
             return ResponseEntity.ok(Collections.emptyList());
         }
         Officer officer = getOfficer(userDetails);
-        return ResponseEntity.ok(alertService.getActiveAlertsForOfficer(officer));
+        List<AlertResponseDto> merged = new ArrayList<>();
+        merged.addAll(tripService.getActiveTripAlertsForOfficer(officer));
+        merged.addAll(alertService.getActiveAlertsForOfficer(officer));
+        return ResponseEntity.ok(merged);
     }
 
     @GetMapping("/{id}")

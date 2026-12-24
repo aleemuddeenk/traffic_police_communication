@@ -2119,3 +2119,169 @@ button, input, select { font-family: var(--font-sans); }
 .policy-section ul { margin-top: 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 .policy-section code { background: var(--fill-soft); color: var(--ink); padding: 2px 6px; border-radius: 6px; font-size: 0.86em; }
 .policy-footer { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--divider); font-size: 0.82rem; font-weight: 500; color: var(--ink-3); }
+
+/* ════════════════════════════════════════════════════════════
+   AMBULANCE DRIVER & SMART JUNCTION UI
+   ════════════════════════════════════════════════════════════ */
+.role-icon-green { background: #E9FAEE; color: #1F9D4A; }
+.role-badge-green { background: #E9FAEE; color: #1F9D4A; }
+
+.driver-main { padding-bottom: 36px; }
+.driver-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-card);
+}
+.driver-card-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+.driver-privacy-tag {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #1F9D4A;
+  background: #E9FAEE;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+.driver-gps-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.driver-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.driver-selected-hospital {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #EDF5FF;
+  border: 1px solid #C5DEFF;
+  border-radius: var(--radius);
+}
+.driver-selected-hospital strong { display: block; font-size: 0.9rem; color: var(--ink); }
+.driver-selected-hospital span { display: block; font-size: 0.76rem; color: var(--ink-2); }
+
+.driver-severity-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.driver-sev-btn {
+  flex: 1;
+  border: 1px solid var(--border);
+  background: var(--fill-soft);
+  border-radius: var(--radius-sm);
+  padding: 8px 6px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  color: var(--ink);
+}
+.driver-sev-btn.active {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: var(--white);
+}
+.driver-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 520px) {
+  .driver-form-grid { grid-template-columns: 1fr; }
+}
+
+.driver-active-main {
+  max-width: 720px;
+  margin: 14px auto 30px;
+  padding: 0 14px;
+}
+.driver-live-banner {
+  background: linear-gradient(135deg, #D70015, #FF3B30);
+  color: var(--white);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-red);
+}
+.driver-live-kicker { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; opacity: 0.9; }
+.driver-live-title { font-size: 1.08rem; font-weight: 800; margin-top: 2px; }
+.driver-live-sub { font-size: 0.8rem; opacity: 0.92; margin-top: 2px; }
+.driver-live-metrics { text-align: right; flex-shrink: 0; }
+.driver-metric-big { font-size: 1.25rem; font-weight: 800; }
+.driver-metric-sub { font-size: 0.78rem; font-weight: 600; opacity: 0.92; }
+
+.driver-trip-map {
+  width: 100%;
+  height: 290px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  margin-bottom: 10px;
+  background: #e9eef4;
+}
+.driver-stats-strip {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.driver-stat-pill {
+  flex: 1;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-align: center;
+}
+.driver-stat-pill strong { color: var(--ink); font-size: 0.98rem; }
+
+.driver-junction-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.junction-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--fill-soft);
+  border: 1px solid var(--border);
+  color: var(--ink-2);
+}
+.junction-chip.triggered {
+  background: #1F9D4A;
+  border-color: #167938;
+  color: #FFFFFF;
+  box-shadow: 0 2px 10px rgba(31, 157, 74, 0.35);
+}
+.driver-active-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+

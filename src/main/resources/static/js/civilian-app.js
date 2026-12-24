@@ -238,7 +238,8 @@ window.civBackToSignupStep1 = civBackToSignupStep1;
 function hideAllScreens() {
   const ids = [
     'roleChooserScreen','loginScreen','homeScreen',
-    'dutyScreen','civilianLoginScreen','civilianDashScreen'
+    'dutyScreen','civilianLoginScreen','civilianDashScreen',
+    'driverLoginScreen','driverDashScreen'
   ];
   ids.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
 
@@ -278,6 +279,11 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
+  if (savedToken && savedRole === 'AMBULANCE') {
+    // Driver flow handled by driver-app.js
+    return;
+  }
+
   const savedUi = sessionStorage.getItem('clearpath_ui_screen');
   if (savedUi === 'civilianLoginScreen') {
     showCivilianLogin();
@@ -285,6 +291,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   if (savedUi === 'loginScreen') {
     showPoliceLogin();
+    return;
+  }
+  if (savedUi === 'driverLoginScreen' && window.showDriverLogin) {
+    window.showDriverLogin();
     return;
   }
 

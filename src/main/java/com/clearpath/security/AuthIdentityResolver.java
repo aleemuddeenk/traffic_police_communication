@@ -38,13 +38,18 @@ public class AuthIdentityResolver {
             return Optional.empty();
         }
 
-        // 1. Try ClearPath-issued JWT first (Officers + Fallback Civilian tokens)
+        // 1. Try ClearPath-issued JWT first (Officers, Ambulance Drivers + Fallback Civilian tokens)
         if (jwtTokenProvider.validateToken(jwt)) {
             String subject = jwtTokenProvider.getSubjectFromToken(jwt);
             String role = jwtTokenProvider.getRoleFromToken(jwt);
-            String usernameKey = "ROLE_CIVILIAN".equals(role)
-                    ? CustomUserDetailsService.CIVILIAN_PREFIX + subject
-                    : subject;
+            String usernameKey;
+            if ("ROLE_CIVILIAN".equals(role)) {
+                usernameKey = CustomUserDetailsService.CIVILIAN_PREFIX + subject;
+            } else if ("ROLE_AMBULANCE".equals(role) || "ROLE_DRIVER".equals(role)) {
+                usernameKey = CustomUserDetailsService.DRIVER_PREFIX + subject;
+            } else {
+                usernameKey = subject;
+            }
             UserDetails userDetails = userDetailsService.loadUserByUsername(usernameKey);
             return Optional.of(new UsernamePasswordAuthenticationToken(
                     userDetails, null, userDetails.getAuthorities()));

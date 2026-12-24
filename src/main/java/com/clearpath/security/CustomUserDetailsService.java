@@ -1,7 +1,9 @@
 package com.clearpath.security;
 
+import com.clearpath.model.AmbulanceDriver;
 import com.clearpath.model.Civilian;
 import com.clearpath.model.Officer;
+import com.clearpath.repository.AmbulanceDriverRepository;
 import com.clearpath.repository.OfficerRepository;
 import com.clearpath.service.CivilianLookupService;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -14,21 +16,25 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * Loads user details for both officers (by officerId/email) and civilians (by UUID, email, or phone).
+ * Loads user details for officers, ambulance drivers, and civilians.
  */
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 
     public static final String CIVILIAN_PREFIX = "CIV:";
+    public static final String DRIVER_PREFIX = "DRV:";
 
     private final OfficerRepository officerRepository;
+    private final AmbulanceDriverRepository driverRepository;
     private final CivilianLookupService civilianLookupService;
 
     public CustomUserDetailsService(
             OfficerRepository officerRepository,
+            AmbulanceDriverRepository driverRepository,
             CivilianLookupService civilianLookupService
     ) {
         this.officerRepository = officerRepository;
+        this.driverRepository = driverRepository;
         this.civilianLookupService = civilianLookupService;
     }
 
@@ -44,6 +50,20 @@ public class CustomUserDetailsService implements UserDetailsService {
                     List.of(
                             new SimpleGrantedAuthority("ROLE_CIVILIAN"),
                             new SimpleGrantedAuthority("CIVILIAN")
+                    )
+            );
+        } else if (username.startsWith(DRIVER_PREFIX)) {
+            String key = username.substring(DRIVER_PREFIX.length());
+            AmbulanceDriver driver = driverRepository.findByDriverIdIgnoreCase(key)
+                    .orElseThrow(() -> new UsernameNotFoundException("Ambulance driver not found: " + key));
+            return new User(
+                    DRIVER_PREFIX + driver.getDriverId(),
+                    driver.getPasswordHash(),
+                    List.of(
+                            new SimpleGrantedAuthority("ROLE_AMBULANCE"),
+                            new SimpleGrantedAuthority("AMBULANCE"),
+                            new SimpleGrantedAuthority("ROLE_DRIVER"),
+                            new SimpleGrantedAuthority("DRIVER")
                     )
             );
         } else {

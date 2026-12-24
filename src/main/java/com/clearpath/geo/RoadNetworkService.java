@@ -197,6 +197,106 @@ public class RoadNetworkService {
         return fallback;
     }
 
+    /**
+     * Resolves a full driving route from the ambulance's current position to a destination hospital via OSRM.
+     * Falls back cleanly to a 10-point interpolated polyline if OSRM is unavailable.
+     */
+    public List<List<Double>> resolveRouteBetweenPoints(double startLat, double startLon, double destLat, double destLon) {
+        String cacheKey = String.format(Locale.ROOT, "od:%.4f,%.4f->%.4f,%.4f", startLat, startLon, destLat, destLon);
+        if (routeCache.containsKey(cacheKey)) {
+            return routeCache.get(cacheKey);
+        }
+
+        try {
+            String osrmUrl = String.format(Locale.ROOT,
+                    "https://router.project-osrm.org/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson",
+                    startLon, startLat, destLon, destLat);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("User-Agent", "ClearPath-Ambulance-App/1.0 (Emergency Routing)");
+            ResponseEntity<String> response = restTemplate.exchange(osrmUrl, HttpMethod.GET, new HttpEntity<>(headers), String.class);
+
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                JsonNode coords = objectMapper.readTree(response.getBody())
+                        .path("routes").path(0).path("geometry").path("coordinates");
+                if (coords.isArray() && coords.size() >= 2) {
+                    List<List<Double>> pts = new ArrayList<>();
+                    int step = Math.max(1, coords.size() / 90);
+                    for (int i = 0; i < coords.size(); i += step) {
+                        JsonNode pt = coords.get(i);
+                        pts.add(List.of(pt.get(1).asDouble(), pt.get(0).asDouble()));
+                    }
+                    JsonNode last = coords.get(coords.size() - 1);
+                    List<Double> lastLatLon = List.of(last.get(1).asDouble(), last.get(0).asDouble());
+                    if (!pts.get(pts.size() - 1).equals(lastLatLon)) {
+                        pts.add(lastLatLon);
+                    }
+                    routeCache.put(cacheKey, pts);
+                    return pts;
+                }
+            }
+        } catch (Exception ex) {
+            log.debug("OSRM hospital route lookup used interpolated fallback: {}", ex.getMessage());
+        }
+
+        List<List<Double>> fallback = new ArrayList<>();
+        int steps = 10;
+        for (int i = 0; i <= steps; i++) {
+            double t = (double) i / steps;
+            fallback.add(List.of(
+                    startLat + (destLat - startLat) * t,
+                    startLon + (destLon - startLon) * t
+            ));
+        }
+        routeCache.put(cacheKey, fallback);
+        return fallback;
+    }
+
+    /**
+     * Searches hospitals in the Chennai / Tamil Nadu emergency network and via Nominatim.
+     */
+    public List<Map<String, Object>> searchHospitals(String rawQuery) {
+        String qLower = rawQuery == null ? "" : rawQuery.trim().toLowerCase(Locale.ROOT);
+        record HospitalSpot(String name, String address, double lat, double lon) {}
+        List<HospitalSpot> knownHospitals = List.of(
+                new HospitalSpot("Sri Ramachandra Medical Centre (SRMC)", "Porur, Chennai", 13.0389, 80.1419),
+                new HospitalSpot("Saveetha Medical College Hospital", "Thandalam, Poonamallee-Bengaluru Hwy", 13.0252, 80.0165),
+                new HospitalSpot("Apollo Speciality Hospital", "Vanagaram, Poonamallee High Rd, Chennai", 13.0586, 80.1510),
+                new HospitalSpot("ACS Medical College & Hospital", "Velappanchavadi, Poonamallee High Rd", 13.0638, 80.1235),
+                new HospitalSpot("MIOT International Hospital", "Mount Poonamallee Rd, Manapakkam, Chennai", 13.0211, 80.1856),
+                new HospitalSpot("Govt. Kilpauk Medical College Hospital", "Poonamallee High Rd, Kilpauk, Chennai", 13.0785, 80.2442),
+                new HospitalSpot("Rajiv Gandhi Govt. General Hospital (GH)", "Park Town, Chennai Central", 13.0815, 80.2768),
+                new HospitalSpot("Apollo Hospitals Greams Road", "Thousand Lights, Chennai", 13.0631, 80.2516),
+                new HospitalSpot("Fortis Malar Hospital", "Gandhi Nagar, Adyar, Chennai", 13.0108, 80.2584)
+        );
+
+        List<Map<String, Object>> matches = new ArrayList<>();
+        for (HospitalSpot h : knownHospitals) {
+            if (qLower.isBlank()
+                    || h.name().toLowerCase(Locale.ROOT).contains(qLower)
+                    || h.address().toLowerCase(Locale.ROOT).contains(qLower)) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("name", h.name());
+                row.put("address", h.address());
+                row.put("latitude", h.lat());
+                row.put("longitude", h.lon());
+                matches.add(row);
+            }
+        }
+
+        if (!qLower.isBlank() && matches.isEmpty()) {
+            for (Map<String, Object> place : searchPlaces(rawQuery + " hospital")) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("name", place.get("shortName"));
+                row.put("address", place.get("displayName"));
+                row.put("latitude", place.get("latitude"));
+                row.put("longitude", place.get("longitude"));
+                matches.add(row);
+            }
+        }
+        return matches;
+    }
+
     private double[] projectLatLon(double latDeg, double lonDeg, double bearingDeg, double distanceKm) {
         double angularDist = distanceKm / 6371.0088;
         double lat1 = Math.toRadians(latDeg);

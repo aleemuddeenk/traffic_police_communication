@@ -45,9 +45,9 @@ document.addEventListener('DOMContentLoaded', () => {
   initUIEvents();
   registerServiceWorker();
 
-  // If civilian is logged in, civilian-app.js handles the screen boot
+  // If civilian or ambulance driver is logged in, their module handles boot
   const role = localStorage.getItem('clearpath_role');
-  if (role === 'CIVILIAN') return;
+  if (role === 'CIVILIAN' || role === 'AMBULANCE') return;
 
   if (AppState.token) {
     fetchProfile();
@@ -199,10 +199,11 @@ function initHoldToConfirm() {
 
 /* ── Screen management ─────────────────────────────────────── */
 function showScreen(screenId) {
-  // Hide all screens (police + civilian)
+  // Hide all screens (police + civilian + driver)
   const allScreens = [
     'roleChooserScreen','loginScreen','homeScreen','dutyScreen',
-    'civilianLoginScreen','civilianDashScreen'
+    'civilianLoginScreen','civilianDashScreen',
+    'driverLoginScreen','driverDashScreen'
   ];
   allScreens.forEach(id => {
     const el = document.getElementById(id);
@@ -1218,6 +1219,19 @@ function connectWebSocket() {
       } catch (e) {}
     });
 
+    AppState.stompClient.subscribe('/topic/junctions/all', message => {
+      try {
+        const j = JSON.parse(message.body);
+        if (j && j.junctionCode) {
+          AppState._policeJunctions = AppState._policeJunctions || {};
+          AppState._policeJunctions[j.junctionCode] = j;
+          renderPoliceJunctionMarkers();
+        }
+      } catch (e) {}
+    });
+
+    loadPoliceJunctionMarkers();
+
     if (AppState.activeSenderAlertId) {
       subscribeToAlertUpdates(AppState.activeSenderAlertId);
     }
@@ -1499,6 +1513,12 @@ function handleIncomingEmergencyAlert(alert) {
 
     // Animate the distance number counting down
     animateDistanceCountIn(distKm);
+
+    const isTripAlert = Boolean(alert && (alert.source === 'TRIP' || Number(alert.alertId) < 0));
+    const ackBtn = document.getElementById('ackAlertBtn');
+    const handoffBtn = document.getElementById('handoffAlertBtn');
+    if (ackBtn) ackBtn.style.display = isTripAlert ? 'none' : '';
+    if (handoffBtn) handoffBtn.style.display = isTripAlert ? 'none' : '';
   } catch (domErr) {
     console.error('Error populating incoming alert UI:', domErr);
   }
@@ -1880,3 +1900,38 @@ document.addEventListener('clearpath:wakelock', (e) => {
     badge.style.display = (e && e.detail && e.detail.active) ? 'inline-flex' : 'none';
   }
 });
+
+async function loadPoliceJunctionMarkers() {
+  try {
+    const res = await fetch('/api/junctions');
+    if (!res.ok) return;
+    const list = await res.json();
+    AppState._policeJunctions = AppState._policeJunctions || {};
+    if (Array.isArray(list)) {
+      list.forEach(j => { AppState._policeJunctions[j.junctionCode] = j; });
+      renderPoliceJunctionMarkers();
+    }
+  } catch (e) {}
+}
+
+function renderPoliceJunctionMarkers() {
+  if (!AppState.map || !window.L || !AppState._policeJunctions) return;
+  AppState._policeJunctionMarkers = AppState._policeJunctionMarkers || {};
+  Object.values(AppState._policeJunctions).forEach(j => {
+    const color = j.triggered ? '#1F9D4A' : '#FF9500';
+    const label = j.triggered ? `${j.junctionCode} GREEN` : j.junctionCode;
+    const icon = L.divIcon({
+      className: 'junc-pin',
+      html: `<div style="padding:2px 6px;border-radius:10px;background:${color};color:#fff;font-size:10px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);white-space:nowrap;">${label}</div>`,
+      iconSize: [42, 20],
+      iconAnchor: [21, 10]
+    });
+    if (AppState._policeJunctionMarkers[j.junctionCode]) {
+      AppState._policeJunctionMarkers[j.junctionCode].setIcon(icon);
+    } else {
+      AppState._policeJunctionMarkers[j.junctionCode] = L.marker([j.latitude, j.longitude], { icon })
+        .addTo(AppState.map)
+        .bindPopup(`${j.junctionCode}: ${j.name} (${j.command || 'CLEAR'})`);
+    }
+  });
+}

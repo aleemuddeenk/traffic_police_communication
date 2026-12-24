@@ -108,7 +108,7 @@ class ClearPathApplicationTests {
     @Test
     @DisplayName("Civilian ahead within 5 km receives count and active-alert REST fallback")
     void testCivilianReceivesActiveAlertFallbackWithin5Km() {
-        Officer sender = officerRepository.findByOfficerId("POLICE-101").orElseThrow();
+        Officer sender = officerRepository.findByOfficerId("POLICE-104").orElseThrow();
         dutyService.startDuty(sender);
         locationService.recordLocation(sender, new LocationPingDto(13.0896, 80.0058, 0.0, 0.0));
 
