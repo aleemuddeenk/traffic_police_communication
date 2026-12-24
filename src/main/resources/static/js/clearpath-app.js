@@ -1022,7 +1022,20 @@ async function handleEndDuty() {
   showScreen('homeScreen');
 }
 
-function handleLogout() {
+async function handleLogout() {
+  if (typeof showCustomConfirm === 'function') {
+    const ok = await showCustomConfirm({
+      title: 'Log out?',
+      message: 'Are you sure you want to log out?',
+      confirmText: 'Log out',
+      cancelText: 'Cancel',
+      tone: 'danger'
+    });
+    if (!ok) return;
+  } else if (!window.confirm('Are you sure you want to log out?')) {
+    return;
+  }
+
   stopAlarmImmediately();
 
   const oldToken = AppState.token;

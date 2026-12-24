@@ -648,11 +648,11 @@ function launchCivilianDash() {
 
   // Logout handlers
   const topLogout = document.getElementById('civLogoutBtn');
-  if (topLogout) topLogout.onclick = () => civilianLogout(false);
+  if (topLogout) topLogout.onclick = () => confirmCivilianLogout();
   const bottomLogout = document.getElementById('civBottomLogoutBtn');
-  if (bottomLogout) bottomLogout.onclick = () => civilianLogout(false);
+  if (bottomLogout) bottomLogout.onclick = () => confirmCivilianLogout();
   const centerLogout = document.getElementById('civCenterLogoutBtn');
-  if (centerLogout) centerLogout.onclick = () => civilianLogout(false);
+  if (centerLogout) centerLogout.onclick = () => confirmCivilianLogout();
   document.getElementById('civDismissAlertBtn').onclick = () => dismissCivAlert(true);
 
   // Display user email or phone cleanly
@@ -1103,6 +1103,24 @@ function stopCivilianLocation() {
 }
 
 /* ── Logout ─────────────────────────────────────────────────── */
+async function confirmCivilianLogout() {
+  if (typeof window.showCustomConfirm === 'function') {
+    const ok = await window.showCustomConfirm({
+      title: civLang === 'ta' ? 'வெளியேறவா?' : 'Log out?',
+      message: civLang === 'ta'
+        ? 'நிச்சயமாக வெளியேற விரும்புகிறீர்களா? நேரலை இருப்பிடப் பகிர்வு நிறுத்தப்படும்.'
+        : 'Are you sure you want to log out?',
+      confirmText: civLang === 'ta' ? 'வெளியேறு' : 'Log out',
+      cancelText: civLang === 'ta' ? 'ரத்து' : 'Cancel',
+      tone: 'danger'
+    });
+    if (!ok) return;
+  } else if (!window.confirm('Are you sure you want to log out?')) {
+    return;
+  }
+  civilianLogout(false);
+}
+
 function civilianLogout(stayOnCivilianLogin = false) {
   if (window.stopAmbulanceAlarm) window.stopAmbulanceAlarm();
   else if (window.ambulanceSiren) window.ambulanceSiren.stop();

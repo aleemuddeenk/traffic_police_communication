@@ -2192,9 +2192,24 @@ button, input, select { font-family: var(--font-sans); }
   color: var(--ink);
 }
 .driver-sev-btn.active {
-  border-color: var(--navy);
-  background: var(--navy);
-  color: var(--white);
+  border-color: #1C1C1E;
+  background: #1C1C1E;
+  color: #FFFFFF;
+}
+.driver-sev-btn[data-sev="CRITICAL"].active {
+  border-color: #D70015;
+  background: #D70015;
+  color: #FFFFFF;
+}
+.driver-sev-btn[data-sev="SERIOUS"].active {
+  border-color: #D97706;
+  background: #D97706;
+  color: #FFFFFF;
+}
+.driver-sev-btn[data-sev="STABLE"].active {
+  border-color: #1E7E34;
+  background: #1E7E34;
+  color: #FFFFFF;
 }
 .driver-form-grid {
   display: grid;

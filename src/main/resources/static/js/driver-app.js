@@ -73,7 +73,7 @@
 
   function bindDriverEvents() {
     document.getElementById('driverLoginBtn')?.addEventListener('click', handleDriverLogin);
-    document.getElementById('driverLogoutBtn')?.addEventListener('click', handleDriverLogout);
+    document.getElementById('driverLogoutBtn')?.addEventListener('click', confirmDriverLogout);
     document.getElementById('driverUseGpsBtn')?.addEventListener('click', refreshDriverGps);
     document.getElementById('driverHospitalSearchBtn')?.addEventListener('click', handleHospitalSearch);
     const hospIn = document.getElementById('driverHospitalSearchInput');
@@ -643,15 +643,41 @@
     }
   }
 
+  async function confirmDriverLogout() {
+    if (typeof window.showCustomConfirm === 'function') {
+      const ok = await window.showCustomConfirm({
+        title: 'Log out?',
+        message: 'Are you sure you want to log out?',
+        confirmText: 'Log out',
+        cancelText: 'Cancel',
+        tone: 'danger'
+      });
+      if (!ok) return;
+    } else if (!window.confirm('Are you sure you want to log out?')) {
+      return;
+    }
+    handleDriverLogout(false);
+  }
+
   function handleDriverLogout(silent) {
+    const isSilent = (silent === true);
     stopLiveDriverTelemetry();
     if (activeTrip && driverToken) {
       fetch(`/api/trips/${activeTrip.tripId}/cancel`, {
         method: 'POST',
+        keepalive: true,
         headers: { 'Authorization': 'Bearer ' + driverToken }
       }).catch(() => {});
     }
     if (driverStomp) { try { driverStomp.disconnect(); } catch (e) {} driverStomp = null; }
+    if (driverMap) {
+      try { driverMap.remove(); } catch (e) {}
+      driverMap = null;
+      driverAmbMarker = null;
+      driverHospMarker = null;
+      driverRouteLine = null;
+      driverJunctionMarkers = {};
+    }
     activeTrip = null;
     driverToken = null;
     driverProfile = null;
@@ -659,7 +685,8 @@
     if (localStorage.getItem('clearpath_role') === 'AMBULANCE') {
       localStorage.removeItem('clearpath_role');
     }
-    if (!silent && typeof showRoleChooser === 'function') {
+    sessionStorage.removeItem('clearpath_ui_screen');
+    if (!isSilent && typeof showRoleChooser === 'function') {
       showRoleChooser();
     }
   }
