@@ -1059,7 +1059,11 @@
         <div class="driver-card-title">1. Current Ambulance Position</div>
         <div class="driver-gps-row">
           <span id="driverGpsLabel" class="tabular-nums">13.0489, 80.1084 (Poonamallee)</span>
-          <button type="button" id="driverUseGpsBtn" class="btn-secondary-xs">📡 Live GPS</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="driverUseGpsBtn" class="btn-secondary-xs">📡 Live GPS</button>
+            <button type="button" id="driverPinJ1HereBtn" class="btn-secondary-xs">📍 Pin J1 Here</button>
+            <button type="button" id="driverTestJ1SetupBtn" class="btn-secondary-xs">⚡ Test J1</button>
+          </div>
         </div>
       </div>
 
@@ -1147,9 +1151,12 @@
       </div>
 
       <div class="driver-card" style="margin-bottom:10px;">
-        <div class="driver-card-title" style="display:flex;justify-content:space-between;align-items:center;">
-          <span>🚦 Smart Traffic Signals (ESP32 / 150m Trigger)</span>
-          <button type="button" id="driverSimulateStepBtn" class="btn-secondary-xs">▶ Step Along Route</button>
+        <div class="driver-card-title" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span>🚦 Smart Traffic Signal (J1 · LoRa / 150m)</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="driverTestJ1Btn" class="btn-secondary-xs">⚡ Test J1</button>
+            <button type="button" id="driverSimulateStepBtn" class="btn-secondary-xs">▶ Step Along Route</button>
+          </div>
         </div>
         <div id="driverJunctionStrip" class="driver-junction-strip">Loading junctions…</div>
       </div>
@@ -1193,6 +1200,6 @@
   <script src="/js/login-canvas.js?v=20261214a"></script>
   <script src="/js/ui-extras.js?v=20261214a"></script>
   <script src="/js/civilian-app.js?v=20261224a"></script>
-  <script src="/js/driver-app.js?v=20261224a"></script>
+  <script src="/js/driver-app.js?v=20261224b"></script>
 </body>
 </html>

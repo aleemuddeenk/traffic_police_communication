@@ -79,6 +79,9 @@
     document.getElementById('driverCompleteTripBtn')?.addEventListener('click', () => handleEndTrip('complete'));
     document.getElementById('driverCancelTripBtn')?.addEventListener('click', () => handleEndTrip('cancel'));
     document.getElementById('driverSimulateStepBtn')?.addEventListener('click', handleSimulateStepAlongRoute);
+    document.getElementById('driverPinJ1HereBtn')?.addEventListener('click', handlePinJ1ToDriverGps);
+    document.getElementById('driverTestJ1SetupBtn')?.addEventListener('click', handleToggleTestJ1);
+    document.getElementById('driverTestJ1Btn')?.addEventListener('click', handleToggleTestJ1);
 
     const devBtn = document.getElementById('driverDevToggleBtn');
     if (devBtn) {
@@ -474,6 +477,54 @@
         updateLiveTripDom(updated);
         renderDriverMap(updated);
         await loadJunctions();
+      }
+    } catch (e) {}
+  }
+
+  async function handlePinJ1ToDriverGps() {
+    if (!driverToken) return;
+    try {
+      const res = await fetch('/api/junctions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + driverToken
+        },
+        body: JSON.stringify({
+          junctionCode: 'J1',
+          name: 'Demo Traffic Signal J1',
+          roadName: 'Live Demo Location',
+          latitude: driverLat,
+          longitude: driverLon,
+          triggerRadiusMeters: 150.0
+        })
+      });
+      if (res.ok) {
+        await loadJunctions();
+        if (typeof showToast === 'function') {
+          showToast(`📍 Signal J1 moved to ${driverLat.toFixed(4)}, ${driverLon.toFixed(4)}`);
+        }
+      }
+    } catch (e) {}
+  }
+
+  async function handleToggleTestJ1() {
+    if (!driverToken) return;
+    const j1 = driverJunctionState['J1'];
+    const nextTrigger = !(j1 && j1.triggered);
+    try {
+      const res = await fetch(`/api/junctions/J1/test?trigger=${nextTrigger}`, {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + driverToken }
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        driverJunctionState['J1'] = updated;
+        renderJunctionStrip();
+        renderDriverJunctionMarkers();
+        if (typeof showToast === 'function') {
+          showToast(updated.triggered ? '🟢 J1 triggered -> TRIGGER:J1' : '🚦 J1 cleared -> CLEAR');
+        }
       }
     } catch (e) {}
   }
