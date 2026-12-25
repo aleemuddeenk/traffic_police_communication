@@ -80,14 +80,14 @@ class DriverTripAndJunctionTest {
         locationService.recordCivilianLocation(civOffRoute, new LocationPingDto(13.0410, 80.1000, 0.0, 0.0));
         String civOffJwt = jwtTokenProvider.generateToken(civOffRoute.getPrincipalKey(), "ROLE_CIVILIAN");
 
-        // 3. Start trip at J1 (13.0489, 80.1084) heading to SRMC Porur (13.0389, 80.1419)
+        // 3. Start trip at J1 (13.0489, 80.1084) heading along Poonamallee High Rd through J2 to Apollo Vanagaram (13.0586, 80.1510)
         String tripReq = objectMapper.writeValueAsString(Map.of(
                 "originLat", 13.0489,
                 "originLon", 80.1084,
-                "hospitalName", "Sri Ramachandra Medical Centre (SRMC)",
-                "hospitalAddress", "Porur, Chennai",
-                "hospitalLat", 13.0389,
-                "hospitalLon", 80.1419,
+                "hospitalName", "Apollo Speciality Hospital",
+                "hospitalAddress", "Vanagaram, Poonamallee High Rd, Chennai",
+                "hospitalLat", 13.0586,
+                "hospitalLon", 80.1510,
                 "patientName", "Secret Patient Name",
                 "patientAge", 52,
                 "patientCondition", "Cardiac Emergency",
@@ -107,16 +107,20 @@ class DriverTripAndJunctionTest {
         long tripId = startJson.path("tripId").asLong();
         assertTrue(tripId > 0);
 
-        // Pick a real point ~500m-1200m ahead along the returned routeCoords for civOnPath
+        // Pick a real point ~300m-850m ahead along routeCoords (strictly within 1.0 km civilian limit)
         JsonNode routeArr = startJson.path("routeCoords");
         assertTrue(routeArr.isArray() && routeArr.size() >= 2);
-        int sampleIdx = Math.min(routeArr.size() - 1, Math.max(1, routeArr.size() / 4));
-        double onPathLat = routeArr.get(sampleIdx).get(0).asDouble();
-        double onPathLon = routeArr.get(sampleIdx).get(1).asDouble();
-        // Clamp test coordinate if sample point happens to be > 1.3 km on fallback
-        if (Math.hypot((onPathLat - 13.0489) * 111.32, (onPathLon - 80.1084) * 108.4) > 1.3) {
-            onPathLat = 13.0489 + (routeArr.get(1).get(0).asDouble() - 13.0489) * 0.5;
-            onPathLon = 80.1084 + (routeArr.get(1).get(1).asDouble() - 80.1084) * 0.5;
+        double onPathLat = 13.0489 + (routeArr.get(1).get(0).asDouble() - 13.0489) * 0.5;
+        double onPathLon = 80.1084 + (routeArr.get(1).get(1).asDouble() - 80.1084) * 0.5;
+        for (int i = 1; i < routeArr.size(); i++) {
+            double plat = routeArr.get(i).get(0).asDouble();
+            double plon = routeArr.get(i).get(1).asDouble();
+            double dKm = Math.hypot((plat - 13.0489) * 111.32, (plon - 80.1084) * 108.4);
+            if (dKm >= 0.25 && dKm <= 0.85) {
+                onPathLat = plat;
+                onPathLon = plon;
+                break;
+            }
         }
         Civilian civOnPath = civilianLookupService.findOrProvisionCivilian(
                 "civ-corridor@example.com", "civ-corridor@example.com", null, null);
@@ -151,11 +155,11 @@ class DriverTripAndJunctionTest {
         JsonNode offArr = objectMapper.readTree(offAlertsRes.getResponse().getContentAsString());
         assertEquals(0, offArr.size(), "Civilian ~700m off route corridor must NOT receive alert");
 
-        // 5. Move ambulance near J2 (13.0496, 80.1180) -> J1 clears, J2 triggers!
+        // 5. Move ambulance ~800m ahead of J1 (so J2 at 13.0496, 80.1180 is ~250m ahead <= 1km) -> J1 clears (>50m behind), J2 triggers (<=1km ahead)!
         mockMvc.perform(post("/api/trips/" + tripId + "/location")
                         .header("Authorization", "Bearer " + driverJwt)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"latitude\":13.0496,\"longitude\":80.1180}"))
+                        .content("{\"latitude\":13.0494,\"longitude\":80.1155}"))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/junctions/J1/command?format=text"))
@@ -166,7 +170,18 @@ class DriverTripAndJunctionTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string("TRIGGER:J2"));
 
-        // 6. Complete trip -> J2 resets to CLEAR
+        // 5b. Move past J2 on the road (~660m beyond J2, still within 1 km raw distance!) -> J2 must clear because ambulance passed > 50m beyond J2!
+        mockMvc.perform(post("/api/trips/" + tripId + "/location")
+                        .header("Authorization", "Bearer " + driverJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"latitude\":13.0525,\"longitude\":80.1233}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/junctions/J2/command?format=text"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("CLEAR"));
+
+        // 6. Complete trip -> all junctions remain CLEAR
         mockMvc.perform(post("/api/trips/" + tripId + "/complete")
                         .header("Authorization", "Bearer " + driverJwt))
                 .andExpect(status().isOk())

@@ -1398,7 +1398,7 @@ async function handleTriggerAlert() {
 
     await showCustomAlert({
       title: 'Alert Dispatched',
-      message: `${summaryText} within 5 km ahead.`,
+      message: `${summaryText} within 2 km ahead.`,
       tone: 'success'
     });
   } catch (err) {
@@ -1681,7 +1681,7 @@ function drawCorridorCone(lat, lon, headingDeg) {
   if (!AppState.map || !window.L) return;
   clearCorridorCone();
 
-  const policePts = buildSectorPoints(lat, lon, headingDeg, 5.0);
+  const policePts = buildSectorPoints(lat, lon, headingDeg, 2.0);
   AppState.corridorCone = L.polygon(policePts, {
     color: '#007AFF',
     weight: 1.8,
@@ -1691,7 +1691,7 @@ function drawCorridorCone(lat, lon, headingDeg) {
     interactive: false
   }).addTo(AppState.map);
 
-  const civPts = buildSectorPoints(lat, lon, headingDeg, 1.5);
+  const civPts = buildSectorPoints(lat, lon, headingDeg, 1.0);
   AppState.civilianZoneCone = L.polygon(civPts, {
     color: '#FF3B30',
     weight: 1.5,
@@ -1720,7 +1720,7 @@ async function fetchCorridorStats() {
     const o = stats.officersNearby || 0;
     const c = stats.civiliansNearby || 0;
     if (textEl) {
-      textEl.textContent = `Nearby: ${o} officer${o === 1 ? '' : 's'} (5 km) · ${c} driver${c === 1 ? '' : 's'} (1.5 km)`;
+      textEl.textContent = `Nearby: ${o} officer${o === 1 ? '' : 's'} (2 km) · ${c} driver${c === 1 ? '' : 's'} (1 km)`;
     }
     if (Array.isArray(stats.nearbyOfficers)) {
       renderNearbyOfficerMarkers(stats.nearbyOfficers);

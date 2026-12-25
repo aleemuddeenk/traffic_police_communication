@@ -126,8 +126,9 @@ public class TripService {
 
         Trip saved = tripRepository.save(trip);
         DispatchSummary summary = dispatchRouteCorridorAlerts(saved, routeCoords);
+        List<List<Double>> forwardSlice = spatialMathService.sliceForwardRoute(routeCoords, 0, originLat, originLon);
         List<Map<String, Object>> triggeredJunctions = junctionService.evaluateJunctionsForAmbulance(
-                saved.getId(), routeCoords, originLat, originLon);
+                saved.getId(), forwardSlice, originLat, originLon);
 
         return toDriverTripDto(saved, routeCoords, summary, triggeredJunctions);
     }
@@ -177,8 +178,9 @@ public class TripService {
 
         Trip saved = tripRepository.save(trip);
         DispatchSummary summary = dispatchRouteCorridorAlerts(saved, routeCoords);
+        List<List<Double>> forwardSlice = spatialMathService.sliceForwardRoute(routeCoords, routeIdx, lat, lon);
         List<Map<String, Object>> triggeredJunctions = junctionService.evaluateJunctionsForAmbulance(
-                saved.getId(), routeCoords, lat, lon);
+                saved.getId(), forwardSlice, lat, lon);
 
         Map<String, Object> dto = toDriverTripDto(saved, routeCoords, summary, triggeredJunctions);
         messagingTemplate.convertAndSend("/topic/trips/" + saved.getId(), dto);

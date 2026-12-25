@@ -22,7 +22,7 @@
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v36') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v37') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -85,7 +85,7 @@
                 <span class="role-chooser-label">Traffic Police</span>
                 <span class="role-badge role-badge-blue">Dispatch</span>
               </div>
-              <div class="role-chooser-desc">Spot ambulances, set direction, and notify nearby vehicles up to 5 km ahead.</div>
+              <div class="role-chooser-desc">Spot ambulances, set direction, and notify police up to 2 km and civilians up to 1 km ahead.</div>
             </div>
             <div class="role-chevron" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
@@ -155,7 +155,7 @@
             <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>
           </svg>
         </div>
-        <div class="v2v-navy-text">Alerts reach drivers up to 5 km ahead using existing smartphone GPS.</div>
+        <div class="v2v-navy-text">Alerts reach police up to 2 km and civilians up to 1 km ahead using smartphone GPS.</div>
       </div>
 
       <footer class="login-footer">
@@ -170,7 +170,7 @@
       <canvas id="loginMapCanvas" class="login-map-canvas"></canvas>
       <div class="login-map-caption">
         <div class="login-map-caption-title">Forward Corridor Alert</div>
-        <div class="login-map-caption-desc">Notifies drivers up to 5 km ahead along the ambulance's active route.</div>
+        <div class="login-map-caption-desc">Notifies police up to 2 km and civilians up to 1 km ahead along the active route.</div>
       </div>
     </div>
   </div>
@@ -458,7 +458,7 @@
 
       <div class="modal-body">
         <p class="modal-instruction">
-          Which direction is the ambulance travelling? Police and civilians within 5 km ahead will be alerted.
+          Which direction is the ambulance travelling? Police within 2 km and civilians within 1 km ahead will be alerted.
         </p>
 
         <!-- Visual compass dial -->
@@ -1155,7 +1155,7 @@
 
       <div class="driver-card" style="margin-bottom:10px;">
         <div class="driver-card-title" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span>🚦 Smart Traffic Signal (J1 · LoRa / 150m)</span>
+          <span>🚦 Smart Traffic Signal (J1 · 1 km – 50 m)</span>
           <div style="display:flex;gap:6px;">
             <button type="button" id="driverTestJ1Btn" class="btn-secondary-xs">⚡ Test J1</button>
             <button type="button" id="driverSimulateStepBtn" class="btn-secondary-xs">▶ Step Along Route</button>
@@ -1199,10 +1199,10 @@
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
   <script src="/js/audio-siren.js?v=20261215a"></script>
-  <script src="/js/clearpath-app.js?v=20261225a"></script>
+  <script src="/js/clearpath-app.js?v=20261225c"></script>
   <script src="/js/login-canvas.js?v=20261214a"></script>
   <script src="/js/ui-extras.js?v=20261214a"></script>
   <script src="/js/civilian-app.js?v=20261225b"></script>
-  <script src="/js/driver-app.js?v=20261224e"></script>
+  <script src="/js/driver-app.js?v=20261225c"></script>
 </body>
 </html>

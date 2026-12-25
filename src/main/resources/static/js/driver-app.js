@@ -577,7 +577,7 @@
           roadName: 'Live Demo Location',
           latitude: driverLat,
           longitude: driverLon,
-          triggerRadiusMeters: 150.0
+          triggerRadiusMeters: 1000.0
         })
       });
       if (res.ok) {

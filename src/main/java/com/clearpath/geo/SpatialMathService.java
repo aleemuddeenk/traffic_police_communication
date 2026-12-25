@@ -9,8 +9,8 @@ import java.util.Map;
 public class SpatialMathService {
 
     public static final double EARTH_RADIUS_KM = 6371.0088;
-    public static final double MAX_TARGET_RADIUS_KM = 5.0;
-    public static final double CIVILIAN_TARGET_RADIUS_KM = 1.5;
+    public static final double MAX_TARGET_RADIUS_KM = 2.0;
+    public static final double CIVILIAN_TARGET_RADIUS_KM = 1.0;
     public static final double PROXIMITY_OVERRIDE_KM = 0.2; // 200 meters
     public static final double CORRIDOR_HALF_WIDTH_KM = 0.20; // 200 meters either side of road centerline
     public static final double MAX_FORWARD_ANGLE_DEG = 60.0; // +/- 60 degrees

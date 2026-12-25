@@ -77,7 +77,7 @@ public class JunctionController {
         double lon = body.get("longitude") != null ? ((Number) body.get("longitude")).doubleValue() : Double.NaN;
         Double radius = body.get("triggerRadiusMeters") != null
                 ? ((Number) body.get("triggerRadiusMeters")).doubleValue()
-                : 150.0;
+                : 1000.0;
 
         if (code.isBlank() || name.isBlank() || Double.isNaN(lat) || Double.isNaN(lon)) {
             return ResponseEntity.badRequest().body(Map.of(

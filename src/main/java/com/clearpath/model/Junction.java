@@ -32,7 +32,7 @@ public class Junction {
     private String esp32Address;
 
     @Column(name = "trigger_radius_meters", nullable = false)
-    private Double triggerRadiusMeters = 150.0;
+    private Double triggerRadiusMeters = 1000.0;
 
     @Column(name = "triggered", nullable = false)
     private boolean triggered = false;

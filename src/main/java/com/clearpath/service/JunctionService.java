@@ -17,7 +17,8 @@ import java.util.*;
 public class JunctionService {
 
     private static final Logger log = LoggerFactory.getLogger(JunctionService.class);
-    public static final double DEFAULT_TRIGGER_RADIUS_M = 150.0;
+    public static final double DEFAULT_TRIGGER_RADIUS_M = 1000.0; // Trigger up to 1 km approaching
+    public static final double PASS_CLEAR_DISTANCE_M = 50.0;     // Clear once > 50 m past junction
 
     private final JunctionRepository junctionRepository;
     private final SpatialMathService spatialMathService;
@@ -55,6 +56,7 @@ public class JunctionService {
             existing.setRoadName(roadName);
             existing.setLatitude(lat);
             existing.setLongitude(lon);
+            existing.setTriggerRadiusMeters(DEFAULT_TRIGGER_RADIUS_M);
             if (existing.getEsp32Address() == null || existing.getEsp32Address().isBlank()) {
                 existing.setEsp32Address(esp32Address);
             }
@@ -72,13 +74,14 @@ public class JunctionService {
     }
 
     /**
-     * Checks all registered junctions against the live ambulance position and active route.
-     * Triggers TRIGGER:<CODE> when within 150 m (or junction radius) and on route; clears once passed.
+     * Checks all registered junctions against the live ambulance position and forward route.
+     * Triggers TRIGGER:<CODE> up to 1 km ahead as the ambulance approaches, keeps active
+     * across the junction down through 50 m past it, then clears immediately beyond 50 m.
      */
     @Transactional
     public List<Map<String, Object>> evaluateJunctionsForAmbulance(
             Long tripId,
-            List<List<Double>> fullRouteCoords,
+            List<List<Double>> forwardRouteCoords,
             double ambLat,
             double ambLon
     ) {
@@ -86,12 +89,33 @@ public class JunctionService {
         List<Map<String, Object>> triggeredList = new ArrayList<>();
         Instant now = Instant.now();
 
+        Double forwardHeading = resolveForwardHeading(forwardRouteCoords, ambLat, ambLon);
+
         for (Junction j : all) {
             double distMeters = spatialMathService.calculateDistanceKm(
                     ambLat, ambLon, j.getLatitude(), j.getLongitude()) * 1000.0;
             double radiusM = j.getTriggerRadiusMeters() != null ? j.getTriggerRadiusMeters() : DEFAULT_TRIGGER_RADIUS_M;
 
-            boolean shouldTrigger = distMeters <= radiusM;
+            boolean shouldTrigger;
+            if (distMeters <= PASS_CLEAR_DISTANCE_M) {
+                // Within 50 m of the junction: always stay green while crossing
+                shouldTrigger = true;
+            } else if (distMeters <= radiusM) {
+                // Between 50 m and 1 km: trigger only if ahead on the forward route (clear once passed > 50 m)
+                if (forwardHeading != null) {
+                    double bearingToJunction = spatialMathService.calculateBearing(
+                            ambLat, ambLon, j.getLatitude(), j.getLongitude());
+                    double angleDiff = spatialMathService.calculateAngularDifference(forwardHeading, bearingToJunction);
+                    boolean isAhead = angleDiff <= 90.0;
+                    boolean nearForwardPath = forwardRouteCoords == null || forwardRouteCoords.size() < 2
+                            || (spatialMathService.distanceToPolylineKm(forwardRouteCoords, j.getLatitude(), j.getLongitude()) * 1000.0) <= 350.0;
+                    shouldTrigger = isAhead && nearForwardPath;
+                } else {
+                    shouldTrigger = true;
+                }
+            } else {
+                shouldTrigger = false;
+            }
 
             if (shouldTrigger) {
                 boolean stateChanged = !j.isTriggered() || !Objects.equals(j.getActiveTripId(), tripId);
@@ -193,6 +217,25 @@ public class JunctionService {
         map.put("lastTriggeredAt", j.getLastTriggeredAt());
         map.put("lastUpdatedAt", j.getLastUpdatedAt());
         return map;
+    }
+
+    private Double resolveForwardHeading(List<List<Double>> forwardRouteCoords, double ambLat, double ambLon) {
+        if (forwardRouteCoords == null || forwardRouteCoords.size() < 2) {
+            return null;
+        }
+        for (int i = 1; i < forwardRouteCoords.size(); i++) {
+            List<Double> pt = forwardRouteCoords.get(i);
+            if (pt.size() < 2) continue;
+            double distKm = spatialMathService.calculateDistanceKm(ambLat, ambLon, pt.get(0), pt.get(1));
+            if (distKm >= 0.015) { // >= 15 m ahead for stable forward heading
+                return spatialMathService.calculateBearing(ambLat, ambLon, pt.get(0), pt.get(1));
+            }
+        }
+        List<Double> last = forwardRouteCoords.get(forwardRouteCoords.size() - 1);
+        if (last.size() >= 2 && spatialMathService.calculateDistanceKm(ambLat, ambLon, last.get(0), last.get(1)) > 0.001) {
+            return spatialMathService.calculateBearing(ambLat, ambLon, last.get(0), last.get(1));
+        }
+        return null;
     }
 
     private void broadcastJunctionState(Junction j, Map<String, Object> payload) {

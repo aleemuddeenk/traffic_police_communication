@@ -106,16 +106,16 @@ class ClearPathApplicationTests {
     }
 
     @Test
-    @DisplayName("Civilian ahead within 5 km receives count and active-alert REST fallback")
-    void testCivilianReceivesActiveAlertFallbackWithin5Km() {
+    @DisplayName("Civilian ahead within 1 km receives count and active-alert REST fallback")
+    void testCivilianReceivesActiveAlertFallbackWithin1Km() {
         Officer sender = officerRepository.findByOfficerId("POLICE-104").orElseThrow();
         dutyService.startDuty(sender);
         locationService.recordLocation(sender, new LocationPingDto(13.0896, 80.0058, 0.0, 0.0));
 
         Civilian civAhead = civilianLookupService.findOrProvisionCivilian(
                 "civ-test@example.com", "civ-test@example.com", null, null);
-        // 13.0850, 80.0180 is ~1.42 km ESE (inside SE +/- 60 deg forward cone)
-        locationService.recordCivilianLocation(civAhead, new LocationPingDto(13.0850, 80.0180, 0.0, 0.0));
+        // 13.0870, 80.0110 is ~0.63 km ESE (inside SE +/- 60 deg forward cone and <= 1.0 km)
+        locationService.recordCivilianLocation(civAhead, new LocationPingDto(13.0870, 80.0110, 0.0, 0.0));
 
         CreateAlertRequest request = new CreateAlertRequest(
                 13.0896,
@@ -146,23 +146,23 @@ class ClearPathApplicationTests {
     }
 
     @Test
-    @DisplayName("Civilian limit is 1.5 km and alerts expire after 1 minute for everyone")
-    void testCivilian1500mLimitAndOneMinuteExpiry() {
+    @DisplayName("Civilian limit is 1 km and alerts expire after 1 minute for everyone")
+    void testCivilian1KmLimitAndOneMinuteExpiry() {
         Officer sender = officerRepository.findByOfficerId("POLICE-103").orElseThrow();
         dutyService.startDuty(sender);
         locationService.recordLocation(sender, new LocationPingDto(13.2000, 80.2000, 0.0, 0.0));
 
-        // Civilian 2.2 km directly North (> 1.5 km limit) must NOT be alerted
+        // Civilian 1.3 km directly North (> 1.0 km limit) must NOT be alerted
         Civilian civFar = civilianLookupService.findOrProvisionCivilian(
                 "civ-far@example.com", "civ-far@example.com", null, null);
         civFar.setLastLoginAt(java.time.Instant.now().minusSeconds(10));
-        locationService.recordCivilianLocation(civFar, new LocationPingDto(13.2200, 80.2000, 0.0, 0.0));
+        locationService.recordCivilianLocation(civFar, new LocationPingDto(13.2120, 80.2000, 0.0, 0.0));
 
-        // Civilian 1.1 km directly North (<= 1.5 km limit) MUST be alerted
+        // Civilian 0.78 km directly North (<= 1.0 km limit) MUST be alerted
         Civilian civNear = civilianLookupService.findOrProvisionCivilian(
                 "civ-near@example.com", "civ-near@example.com", null, null);
         civNear.setLastLoginAt(java.time.Instant.now().minusSeconds(10));
-        locationService.recordCivilianLocation(civNear, new LocationPingDto(13.2100, 80.2000, 0.0, 0.0));
+        locationService.recordCivilianLocation(civNear, new LocationPingDto(13.2070, 80.2000, 0.0, 0.0));
 
         var response = alertService.triggerAlert(sender, new CreateAlertRequest(
                 13.2000, 80.2000, null, "N", "Emergency Ambulance", null
@@ -173,10 +173,10 @@ class ClearPathApplicationTests {
         assertTrue(ttlSeconds >= 59 && ttlSeconds <= 61, "Expected 60s TTL, got: " + ttlSeconds);
 
         assertTrue(alertService.getActiveAlertsForCivilian(civFar).isEmpty(),
-                "Civilian beyond 1.5 km must NOT see active alerts");
+                "Civilian beyond 1 km must NOT see active alerts");
         assertTrue(alertService.getActiveAlertsForCivilian(civNear).stream()
                         .anyMatch(a -> a.alertId().equals(response.alertId())),
-                "Civilian within 1.5 km must see the active alert");
+                "Civilian within 1 km must see the active alert");
 
         // Force alert past 1 minute expiry and verify it disappears for both civilians and police
         AmbulanceAlert saved = ambulanceAlertRepository.findById(response.alertId()).orElseThrow();
@@ -202,14 +202,14 @@ class ClearPathApplicationTests {
         dutyService.startDuty(aheadOfficer);
 
         locationService.recordLocation(originOfficer, new LocationPingDto(13.3000, 80.3000, 0.0, 0.0));
-        // Ahead officer is ~2.2 km North (receives police alert; later hands off ambulance at 13.3200)
-        locationService.recordLocation(aheadOfficer, new LocationPingDto(13.3200, 80.3000, 0.0, 0.0));
+        // Ahead officer is ~1.67 km North (within 2 km police radius; later hands off ambulance at 13.3150)
+        locationService.recordLocation(aheadOfficer, new LocationPingDto(13.3150, 80.3000, 0.0, 0.0));
 
-        // Civilian 2.7 km North (13.3250) is initially > 1.5 km from 13.3000, but ~0.55 km from handoff post 13.3200!
+        // Civilian ~2.22 km North (13.3200) is initially > 1 km from 13.3000, but ~550m from handoff post 13.3150
         Civilian civAhead = civilianLookupService.findOrProvisionCivilian(
                 "civ-handoff@example.com", "civ-handoff@example.com", null, null);
         civAhead.setLastLoginAt(java.time.Instant.now().minusSeconds(10));
-        locationService.recordCivilianLocation(civAhead, new LocationPingDto(13.3250, 80.3000, 0.0, 0.0));
+        locationService.recordCivilianLocation(civAhead, new LocationPingDto(13.3200, 80.3000, 0.0, 0.0));
 
         var created = alertService.triggerAlert(originOfficer, new CreateAlertRequest(
                 13.3000, 80.3000, null, "N", "Emergency Ambulance", null
@@ -217,14 +217,14 @@ class ClearPathApplicationTests {
         assertNotNull(created.routeCoords());
         assertTrue(created.routeCoords().size() >= 2, "Route polyline should contain at least 2 points");
         assertTrue(alertService.getActiveAlertsForCivilian(civAhead).isEmpty(),
-                "Before handoff, civilian at 2.7 km is outside 1.5 km radius");
+                "Before handoff, civilian at 2.22 km is outside 1 km radius");
 
         var handedOff = alertService.handoffAlert(aheadOfficer, created.alertId());
-        assertEquals(13.3200, handedOff.latitude(), 0.0001);
+        assertEquals(13.3150, handedOff.latitude(), 0.0001);
         assertEquals(80.3000, handedOff.longitude(), 0.0001);
 
         var civAlertsAfter = alertService.getActiveAlertsForCivilian(civAhead);
-        assertFalse(civAlertsAfter.isEmpty(), "After handoff to 13.3200, civilian at 13.3250 (~550m) must receive alert + ETA");
+        assertFalse(civAlertsAfter.isEmpty(), "After handoff to 13.3150, civilian at 13.3200 (~550m) must receive alert + ETA");
         assertNotNull(civAlertsAfter.get(0).etaSeconds());
         assertTrue(civAlertsAfter.get(0).etaSeconds() > 0);
 
@@ -238,7 +238,7 @@ class ClearPathApplicationTests {
         assertEquals(1, peers.size());
         assertEquals("POLICE-103", peers.get(0).get("officerId"));
         assertFalse(peers.get(0).containsKey("phone"));
-        var aheadStats = alertService.getCorridorStats(aheadOfficer, 13.3200, 80.3000);
+        var aheadStats = alertService.getCorridorStats(aheadOfficer, 13.3150, 80.3000);
         assertEquals(1L, ((Number) aheadStats.get("civiliansNearby")).longValue());
         assertFalse(aheadStats.containsKey("emails"));
         assertFalse(aheadStats.containsKey("phones"));
