@@ -1,12 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
   <defs>
-    <linearGradient id="cpBlue" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0A84FF"/>
-      <stop offset="100%" stop-color="#0062CC"/>
+    <linearGradient id="cpFavBg" x1="20" y1="16" x2="236" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B3B9E"/>
+      <stop offset="55%" stop-color="#072263"/>
+      <stop offset="100%" stop-color="#041136"/>
+    </linearGradient>
+    <linearGradient id="cpFavCone" x1="128" y1="178" x2="128" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#FBBF24" stop-opacity="0.10"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="url(#cpBlue)"/>
-  <path d="M32 13L16 19.8V32.5C16 42.3 22.8 51.2 32 54C41.2 51.2 48 42.3 48 32.5V19.8L32 13Z" fill="#FFFFFF" fill-opacity="0.18" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
-  <path d="M26 33L30.2 37.2L39 27.8" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="48" cy="16" r="6" fill="#FF3B30" stroke="#FFFFFF" stroke-width="2"/>
+  <rect width="256" height="256" rx="58" fill="url(#cpFavBg)"/>
+  <rect x="3" y="3" width="250" height="250" rx="55" stroke="#93C5FD" stroke-opacity="0.28" stroke-width="2"/>
+  <path d="M128 178L52 60C80 42 176 42 204 60L128 178Z" fill="url(#cpFavCone)"/>
+  <path d="M74 96C106 76 150 76 182 96" stroke="#7DD3FC" stroke-opacity="0.72" stroke-width="5" stroke-linecap="round"/>
+  <path d="M94 128C115 116 141 116 162 128" stroke="#FCD34D" stroke-opacity="0.92" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="96" cy="70" r="8" fill="#FBBF24"/>
+  <circle cx="160" cy="70" r="8" fill="#FBBF24"/>
+  <circle cx="128" cy="54" r="9" fill="#FFFFFF"/>
+  <circle cx="128" cy="178" r="30" fill="#FF3B30" stroke="#FFFFFF" stroke-width="6"/>
+  <rect x="123" y="164" width="10" height="28" rx="3" fill="#FFFFFF"/>
+  <rect x="114" y="173" width="28" height="10" rx="3" fill="#FFFFFF"/>
 </svg>

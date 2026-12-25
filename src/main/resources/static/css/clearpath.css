@@ -191,6 +191,13 @@ html[data-theme="dark"] .role-pic-box {
   object-fit: cover;
   display: block;
 }
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  display: block;
+}
 
 /* ── Reset ──────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
