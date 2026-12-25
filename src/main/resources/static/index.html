@@ -22,7 +22,7 @@
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v34') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v35') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -360,7 +360,10 @@
         <span class="status-dot"></span>
         <span id="headerStatusText">On duty</span>
       </div>
-      <button type="button" id="endDutyBtn" class="btn-end-duty">End duty</button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" id="endDutyBtn" class="btn-end-duty">End duty</button>
+        <button type="button" id="dutyLogoutBtn" class="btn-end-duty" style="background:rgba(255,255,255,0.16);color:#fff;">Logout</button>
+      </div>
     </header>
 
     <!-- Map fills remaining height -->
@@ -766,7 +769,7 @@
               <label class="field-label" for="civEmailInput">Email address</label>
               <input type="email" id="civEmailInput" class="field-input" placeholder="you@example.com" autocomplete="email">
             </div>
-            <div class="field-group">
+            <div class="field-group" id="civOtpPhoneGroup">
               <label class="field-label" for="civPhoneInput">Mobile number <span style="font-weight:500;color:var(--ink-3);">(optional)</span></label>
               <input type="tel" id="civPhoneInput" class="field-input" placeholder="+91 98765 43210" autocomplete="tel">
             </div>
@@ -1196,10 +1199,10 @@
   <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
   <script src="/js/audio-siren.js?v=20261215a"></script>
-  <script src="/js/clearpath-app.js?v=20261224f"></script>
+  <script src="/js/clearpath-app.js?v=20261225a"></script>
   <script src="/js/login-canvas.js?v=20261214a"></script>
   <script src="/js/ui-extras.js?v=20261214a"></script>
-  <script src="/js/civilian-app.js?v=20261224f"></script>
+  <script src="/js/civilian-app.js?v=20261225a"></script>
   <script src="/js/driver-app.js?v=20261224e"></script>
 </body>
 </html>

@@ -72,6 +72,7 @@ function initUIEvents() {
   document.getElementById('loginBtn').addEventListener('click', handleLogin);
   document.getElementById('startDutyBtn').addEventListener('click', handleStartDuty);
   document.getElementById('endDutyBtn').addEventListener('click', handleEndDuty);
+  document.getElementById('dutyLogoutBtn')?.addEventListener('click', handleLogout);
   document.getElementById('logoutBtn').addEventListener('click', handleLogout);
   document.getElementById('openTriggerModalBtn').addEventListener('click', openTriggerModal);
   document.getElementById('ackAlertBtn').addEventListener('click', handleAcknowledgeAlert);

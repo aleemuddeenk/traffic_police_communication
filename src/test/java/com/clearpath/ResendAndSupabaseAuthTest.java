@@ -263,4 +263,13 @@ class ResendAndSupabaseAuthTest {
                 .andExpect(jsonPath("$[0].latitude").isNumber())
                 .andExpect(jsonPath("$[0].longitude").isNumber());
     }
+
+    @Test
+    @DisplayName("Public /api/auth/config exposes allowMockOtp and emailOtpRequired flags")
+    void testAuthConfigExposesEmailOtpRequirement() throws Exception {
+        mockMvc.perform(get("/api/auth/config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.allowMockOtp").isBoolean())
+                .andExpect(jsonPath("$.emailOtpRequired").isBoolean());
+    }
 }

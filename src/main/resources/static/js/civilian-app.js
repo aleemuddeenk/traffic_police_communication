@@ -33,6 +33,25 @@ let civLang = (function () {
   try { return localStorage.getItem('clearpath_civ_lang') === 'ta' ? 'ta' : 'en'; } catch (e) { return 'en'; }
 })();
 let civWsOnlineState = false;
+let civEmailOtpRequired = false;
+
+async function syncCivOtpInputVisibility() {
+  try {
+    const res = await fetch('/api/auth/config');
+    if (res.ok) {
+      const cfg = await res.json();
+      civEmailOtpRequired = Boolean(cfg && cfg.emailOtpRequired);
+    }
+  } catch (e) {}
+  const phoneGroup = document.getElementById('civOtpPhoneGroup');
+  if (phoneGroup) {
+    phoneGroup.style.display = civEmailOtpRequired ? 'none' : '';
+    if (civEmailOtpRequired) {
+      const pEl = document.getElementById('civPhoneInput');
+      if (pEl) pEl.value = '';
+    }
+  }
+}
 
 const CIV_I18N = {
   en: {
@@ -215,6 +234,7 @@ function showCivForgotPassword() {
 function showCivOtpOnlyLogin() {
   switchCivAuthTab('otp');
   civGoBackToPhone();
+  syncCivOtpInputVisibility();
 }
 
 function civBackToSignupStep1() {
@@ -538,7 +558,11 @@ document.getElementById('civResetPasswordBtn')?.addEventListener('click', async 
 ─────────────────────────────────────────────────────────────── */
 document.getElementById('civSendOtpBtn')?.addEventListener('click', async () => {
   const email = (document.getElementById('civEmailInput')?.value || '').trim();
-  const phone = (document.getElementById('civPhoneInput')?.value || '').trim();
+  const phone = civEmailOtpRequired ? '' : (document.getElementById('civPhoneInput')?.value || '').trim();
+  if (civEmailOtpRequired && !email.includes('@')) {
+    showCivError('Please enter your email address to receive the 6-digit verification code.');
+    return;
+  }
   if (!email && !phone) {
     showCivError('Please enter your email address (or mobile number).');
     return;

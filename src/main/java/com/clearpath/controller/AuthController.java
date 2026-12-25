@@ -14,6 +14,7 @@ import com.clearpath.service.CivilianLookupService;
 import com.clearpath.service.DutyService;
 import com.clearpath.service.EmailService;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -35,6 +36,7 @@ public class AuthController {
     private final SupabaseAuthService supabaseAuthService;
     private final CivilianLookupService civilianLookupService;
     private final EmailService emailService;
+    private final boolean allowMockOtp;
 
     public AuthController(
             PoliceVerificationService policeVerificationService,
@@ -43,7 +45,8 @@ public class AuthController {
             DutyService dutyService,
             SupabaseAuthService supabaseAuthService,
             CivilianLookupService civilianLookupService,
-            EmailService emailService
+            EmailService emailService,
+            @Value("${clearpath.otp.allow-mock-code:true}") boolean allowMockOtp
     ) {
         this.policeVerificationService = policeVerificationService;
         this.officerRepository = officerRepository;
@@ -52,6 +55,7 @@ public class AuthController {
         this.supabaseAuthService = supabaseAuthService;
         this.civilianLookupService = civilianLookupService;
         this.emailService = emailService;
+        this.allowMockOtp = allowMockOtp;
     }
 
     /**
@@ -77,6 +81,8 @@ public class AuthController {
         config.put("supabaseEnabled", supabaseAuthService.isPublicConfigured());
         config.put("supabaseAuthManaged", supabaseAuthService.isAdminConfigured());
         config.put("resendConfigured", emailService.isConfigured());
+        config.put("allowMockOtp", allowMockOtp);
+        config.put("emailOtpRequired", !allowMockOtp);
         return ResponseEntity.ok(config);
     }
 
