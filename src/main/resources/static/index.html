@@ -22,7 +22,7 @@
 
   <script>
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v35') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v36') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -1202,7 +1202,7 @@
   <script src="/js/clearpath-app.js?v=20261225a"></script>
   <script src="/js/login-canvas.js?v=20261214a"></script>
   <script src="/js/ui-extras.js?v=20261214a"></script>
-  <script src="/js/civilian-app.js?v=20261225a"></script>
+  <script src="/js/civilian-app.js?v=20261225b"></script>
   <script src="/js/driver-app.js?v=20261224e"></script>
 </body>
 </html>

@@ -175,6 +175,7 @@ function showCivilianLogin(preserveMode) {
   sessionStorage.setItem('clearpath_ui_screen', 'civilianLoginScreen');
   hideAllScreens();
   show('civilianLoginScreen');
+  syncCivOtpInputVisibility();
   if (!preserveMode) {
     switchCivAuthTab('signin');
   }
