@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="civBg" x1="10" y1="8" x2="110" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF4D42"/>
+      <stop offset="55%" stop-color="#C81420"/>
+      <stop offset="100%" stop-color="#580811"/>
+    </linearGradient>
+    <linearGradient id="civPhone" x1="42" y1="22" x2="78" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#090D16"/>
+    </linearGradient>
+    <radialGradient id="civGlow" cx="0.5" cy="0.45" r="0.52">
+      <stop offset="0%" stop-color="#FF9F9A" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#FF9F9A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="120" height="120" rx="28" fill="url(#civBg)"/>
+  <circle cx="60" cy="56" r="46" fill="url(#civGlow)"/>
+  <!-- Broadcast alert waves -->
+  <path d="M27 42C20.5 51.5 20.5 68.5 27 78" stroke="#FFE4E2" stroke-opacity="0.55" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M19 34C10 48.5 10 71.5 19 86" stroke="#FFE4E2" stroke-opacity="0.30" stroke-width="3" stroke-linecap="round"/>
+  <path d="M93 42C99.5 51.5 99.5 68.5 93 78" stroke="#FFE4E2" stroke-opacity="0.55" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M101 34C110 48.5 110 71.5 101 86" stroke="#FFE4E2" stroke-opacity="0.30" stroke-width="3" stroke-linecap="round"/>
+  <!-- Modern smartphone chassis -->
+  <rect x="38" y="21" width="44" height="78" rx="11" fill="url(#civPhone)" stroke="#FECACA" stroke-opacity="0.7" stroke-width="2.2"/>
+  <!-- Speaker notch -->
+  <rect x="53" y="26.5" width="14" height="3" rx="1.5" fill="#475569"/>
+  <!-- Screen active alert card -->
+  <rect x="43" y="33" width="34" height="58" rx="6" fill="#0F172A"/>
+  <!-- Siren pulse bell & route wave on phone screen -->
+  <circle cx="60" cy="53" r="11.5" fill="#FF3B30" fill-opacity="0.22" stroke="#FF6961" stroke-width="1.8"/>
+  <path d="M60 46.5C57.2 46.5 55.2 48.5 55.2 51.2V55L53.6 57H66.4L64.8 55V51.2C64.8 48.5 62.8 46.5 60 46.5Z" fill="#FFFFFF"/>
+  <path d="M58.4 58.2C58.8 59.1 59.3 59.6 60 59.6C60.7 59.6 61.2 59.1 61.6 58.2" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Route clear bars below bell -->
+  <rect x="49" y="71" width="22" height="4" rx="2" fill="#34D399"/>
+  <rect x="52" y="78" width="16" height="3.2" rx="1.6" fill="#64748B"/>
+</svg>

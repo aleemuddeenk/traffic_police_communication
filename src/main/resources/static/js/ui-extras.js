@@ -78,4 +78,28 @@
   }
 
   /* Start duty button state is managed directly in clearpath-app.js (handleStartDuty) */
+
+  /* ── Theme (Light / Dark Mode) ───────────────────────────── */
+  function applyClearPathTheme(theme) {
+    const next = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('clearpath_theme', next); } catch (e) {}
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', next === 'dark' ? '#090D14' : '#007AFF');
+    document.querySelectorAll('[data-theme-toggle]').forEach(btn => {
+      btn.textContent = next === 'dark' ? '☀️ Light' : '🌙 Dark';
+      btn.setAttribute('aria-pressed', next === 'dark' ? 'true' : 'false');
+    });
+  }
+
+  let initialTheme = 'light';
+  try { initialTheme = localStorage.getItem('clearpath_theme') || 'light'; } catch (e) {}
+  applyClearPathTheme(initialTheme);
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-theme-toggle]') : null;
+    if (!btn) return;
+    const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    applyClearPathTheme(current === 'dark' ? 'light' : 'dark');
+  });
 })();

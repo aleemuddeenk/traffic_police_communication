@@ -18,11 +18,19 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
   <!-- App stylesheet -->
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261224d">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261225d">
 
   <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('clearpath_theme') || 'light';
+        document.documentElement.setAttribute('data-theme', t);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', t === 'dark' ? '#090D14' : '#007AFF');
+      } catch (e) {}
+    })();
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v37') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v38') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -63,9 +71,12 @@
             <div class="login-brand-sub">Ambulance Alert System</div>
           </div>
         </div>
-        <div class="v2v-ready-pill">
-          <span class="v2v-ready-dot"></span>
-          <span>V2V Ready</span>
+        <div class="topbar-right-group">
+          <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Toggle dark mode">🌙 Dark</button>
+          <div class="v2v-ready-pill">
+            <span class="v2v-ready-dot"></span>
+            <span>V2V Ready</span>
+          </div>
         </div>
       </div>
 
@@ -75,10 +86,8 @@
       <div class="role-chooser-grid role-chooser-stack">
         <button type="button" class="role-chooser-card" id="choosePoliceBtn" onclick="showPoliceLogin()">
           <div class="role-card-row">
-            <div class="role-icon-box role-icon-blue">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 2L4 5.5v6.5c0 5 3.4 9.6 8 11 4.6-1.4 8-6 8-11V5.5L12 2z"/>
-              </svg>
+            <div class="role-pic-box">
+              <img class="role-pic-img" src="/images/role-police.svg" alt="Traffic Police Dispatch emblem">
             </div>
             <div class="role-card-body">
               <div class="role-card-title-row">
@@ -97,11 +106,8 @@
 
         <button type="button" class="role-chooser-card" id="chooseCivilianBtn" onclick="showCivilianLogin()">
           <div class="role-card-row">
-            <div class="role-icon-box role-icon-red">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="2"/>
-                <path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/>
-              </svg>
+            <div class="role-pic-box">
+              <img class="role-pic-img" src="/images/role-civilian.svg" alt="Civilian mobile alert illustration">
             </div>
             <div class="role-card-body">
               <div class="role-card-title-row">
@@ -120,14 +126,8 @@
 
         <button type="button" class="role-chooser-card" id="chooseDriverBtn" onclick="showDriverLogin()">
           <div class="role-card-row">
-            <div class="role-icon-box role-icon-green">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M10 17h4V5H2v12h3"/>
-                <path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/>
-                <circle cx="7.5" cy="17.5" r="2.5"/>
-                <circle cx="17.5" cy="17.5" r="2.5"/>
-                <path d="M8 9v4M6 11h4"/>
-              </svg>
+            <div class="role-pic-box">
+              <img class="role-pic-img" src="/images/role-driver.svg" alt="Ambulance Driver live corridor illustration">
             </div>
             <div class="role-card-body">
               <div class="role-card-title-row">
@@ -183,15 +183,18 @@
     <div class="login-pane-form">
       <div class="login-topbar">
         <button type="button" class="login-back-btn" style="margin-bottom:0;" onclick="showRoleChooser()">← Back</button>
-        <div class="login-brand" style="margin-bottom:0;">
-          <div class="brand-badge-box brand-badge-tint-blue">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#007AFF" aria-hidden="true">
-              <path d="M12 2L4 5.5v6.5c0 5 3.4 9.6 8 11 4.6-1.4 8-6 8-11V5.5L12 2z"/>
-            </svg>
-          </div>
-          <div style="text-align:right;">
-            <div class="login-brand-name">ClearPath</div>
-            <div class="login-brand-sub">Traffic Police Dispatch</div>
+        <div class="topbar-right-group">
+          <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Toggle dark mode">🌙 Dark</button>
+          <div class="login-brand" style="margin-bottom:0;">
+            <div class="brand-badge-box brand-badge-tint-blue">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="#007AFF" aria-hidden="true">
+                <path d="M12 2L4 5.5v6.5c0 5 3.4 9.6 8 11 4.6-1.4 8-6 8-11V5.5L12 2z"/>
+              </svg>
+            </div>
+            <div style="text-align:right;">
+              <div class="login-brand-name">ClearPath</div>
+              <div class="login-brand-sub">Traffic Police Dispatch</div>
+            </div>
           </div>
         </div>
       </div>
@@ -270,6 +273,7 @@
         <span class="status-dot"></span>
         <span id="headerStatusText">Offline</span>
       </div>
+      <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Toggle dark mode">🌙 Dark</button>
     </header>
 
     <main class="home-main">
@@ -361,8 +365,9 @@
         <span id="headerStatusText">On duty</span>
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Toggle dark mode">🌙 Dark</button>
         <button type="button" id="endDutyBtn" class="btn-end-duty">End duty</button>
-        <button type="button" id="dutyLogoutBtn" class="btn-end-duty" style="background:rgba(255,255,255,0.16);color:#fff;">Logout</button>
+        <button type="button" id="dutyLogoutBtn" class="btn-logout">Logout</button>
       </div>
     </header>
 
@@ -652,16 +657,19 @@
     <div class="login-pane-form">
       <div class="login-topbar">
         <button type="button" class="login-back-btn" style="margin-bottom:0;" onclick="showRoleChooser()">← Back</button>
-        <div class="login-brand" style="margin-bottom:0;">
-          <div class="brand-badge-box brand-badge-blue">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-            </svg>
-          </div>
-          <div style="text-align:right;">
-            <div class="login-brand-name">ClearPath</div>
-            <div class="login-brand-sub">Civilian Alert Receiver</div>
+        <div class="topbar-right-group">
+          <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Toggle dark mode">🌙 Dark</button>
+          <div class="login-brand" style="margin-bottom:0;">
+            <div class="brand-badge-box brand-badge-blue">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+            </div>
+            <div style="text-align:right;">
+              <div class="login-brand-name">ClearPath</div>
+              <div class="login-brand-sub">Civilian Alert Receiver</div>
+            </div>
           </div>
         </div>
       </div>
@@ -830,6 +838,7 @@
         <span class="status-dot"></span>
         <span id="civStatusText">Connecting…</span>
       </div>
+      <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Toggle dark mode">🌙 Dark</button>
       <button type="button" id="civLogoutBtn" class="btn-logout" aria-label="Logout civilian account">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
         <span id="civLogoutBtnText">Logout</span>
@@ -966,17 +975,20 @@
     <div class="login-pane-form">
       <div class="login-topbar">
         <button type="button" class="login-back-btn" style="margin-bottom:0;" onclick="showRoleChooser()">← Back</button>
-        <div class="login-brand" style="margin-bottom:0;">
-          <div class="brand-badge-box role-icon-green" style="width:36px;height:36px;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M8 9v4M6 11h4"/>
-              <rect x="2" y="5" width="14" height="12" rx="2"/>
-              <path d="M16 9h3l3 3v5h-6"/>
-            </svg>
-          </div>
-          <div style="text-align:right;">
-            <div class="login-brand-name">ClearPath</div>
-            <div class="login-brand-sub">Ambulance Driver Unit</div>
+        <div class="topbar-right-group">
+          <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Toggle dark mode">🌙 Dark</button>
+          <div class="login-brand" style="margin-bottom:0;">
+            <div class="brand-badge-box role-icon-green" style="width:36px;height:36px;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 9v4M6 11h4"/>
+                <rect x="2" y="5" width="14" height="12" rx="2"/>
+                <path d="M16 9h3l3 3v5h-6"/>
+              </svg>
+            </div>
+            <div style="text-align:right;">
+              <div class="login-brand-name">ClearPath</div>
+              <div class="login-brand-sub">Ambulance Driver Unit</div>
+            </div>
           </div>
         </div>
       </div>
@@ -1042,6 +1054,7 @@
         <span class="status-dot"></span>
         <span id="driverStatusText">Standby</span>
       </div>
+      <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Toggle dark mode">🌙 Dark</button>
       <button type="button" id="driverLogoutBtn" class="btn-logout">Logout</button>
     </header>
 
@@ -1201,7 +1214,7 @@
   <script src="/js/audio-siren.js?v=20261215a"></script>
   <script src="/js/clearpath-app.js?v=20261225c"></script>
   <script src="/js/login-canvas.js?v=20261214a"></script>
-  <script src="/js/ui-extras.js?v=20261214a"></script>
+  <script src="/js/ui-extras.js?v=20261225d"></script>
   <script src="/js/civilian-app.js?v=20261225b"></script>
   <script src="/js/driver-app.js?v=20261225c"></script>
 </body>

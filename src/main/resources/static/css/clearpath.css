@@ -17,6 +17,7 @@
 
 :root {
   --white:        #FFFFFF;
+  --surface:      #FFFFFF;
   --canvas:       #F2F2F7;
   --fill-soft:    #EFEFF4;
   --fill-mid:     #E5E5EA;
@@ -24,6 +25,8 @@
   --ink:          #1C1C1E;
   --ink-2:        #636366;
   --ink-3:        #8E8E93;
+  --ink-btn-bg:   #1C1C1E;
+  --ink-btn-fg:   #FFFFFF;
   --border:       rgba(60, 60, 67, 0.12);
   --divider:      rgba(60, 60, 67, 0.10);
 
@@ -60,6 +63,133 @@
 
   --trans-fast:   160ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
   --trans-base:   240ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+/* ── Dark Mode Palette ──────────────────────────────────────── */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --surface:      #141A24;
+  --canvas:       #090D14;
+  --fill-soft:    #1D2534;
+  --fill-mid:     #273246;
+
+  --ink:          #F3F6FC;
+  --ink-2:        #A6B1C4;
+  --ink-3:        #7D899F;
+  --ink-btn-bg:   #243044;
+  --ink-btn-fg:   #F3F6FC;
+  --border:       rgba(255, 255, 255, 0.11);
+  --divider:      rgba(255, 255, 255, 0.09);
+
+  --blue:         #2F8FFF;
+  --blue-dark:    #1574E6;
+  --blue-soft:    rgba(47, 143, 255, 0.18);
+
+  --red:          #FF453A;
+  --red-dark:     #FF6961;
+  --red-soft:     rgba(255, 69, 58, 0.18);
+  --red-border:   rgba(255, 69, 58, 0.34);
+
+  --green:        #30D158;
+  --green-ink:    #4ADE80;
+  --green-soft:   rgba(48, 209, 88, 0.16);
+  --green-border: rgba(48, 209, 88, 0.32);
+
+  --amber-bg:     rgba(245, 158, 11, 0.15);
+  --amber-border: rgba(245, 158, 11, 0.42);
+  --amber-ink:    #FCD34D;
+
+  --shadow-card:  0 4px 18px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="dark"] .app-header,
+html[data-theme="dark"] .app-header-navy,
+html[data-theme="dark"] .app-header-duty {
+  background: rgba(15, 20, 30, 0.86);
+  border-bottom-color: var(--border);
+}
+html[data-theme="dark"] .map-floating-bar,
+html[data-theme="dark"] .map-action-drawer,
+html[data-theme="dark"] .confirm-location-bar,
+html[data-theme="dark"] .cp-dialog-card {
+  background: rgba(20, 26, 36, 0.92);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .field-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%23A6B1C4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+html[data-theme="dark"] .role-badge-blue { color: #7CC0FF; }
+html[data-theme="dark"] .role-badge-red  { color: #FF8A80; }
+html[data-theme="dark"] .role-icon-green,
+html[data-theme="dark"] .role-badge-green,
+html[data-theme="dark"] .driver-privacy-tag {
+  background: rgba(48, 209, 88, 0.18);
+  color: #4ADE80;
+}
+html[data-theme="dark"] .driver-selected-hospital {
+  background: rgba(47, 143, 255, 0.14);
+  border-color: rgba(47, 143, 255, 0.34);
+}
+html[data-theme="dark"] .driver-trip-map { background: #0D131D; }
+html[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.88) contrast(1.06) saturate(0.85);
+}
+html[data-theme="dark"] .role-chooser-card:hover {
+  border-color: rgba(47, 143, 255, 0.45);
+}
+html[data-theme="dark"] .btn-siren-stop-top { color: #D70015; }
+html[data-theme="dark"] .btn-siren-stop-top:hover { background: #F1F5F9; }
+html[data-theme="dark"] .btn-ack:hover { background: #1E2738; }
+
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-soft);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--trans-fast), border-color var(--trans-fast), transform var(--trans-fast);
+}
+.theme-toggle-btn:hover {
+  background: var(--surface);
+  border-color: var(--blue);
+}
+.theme-toggle-btn:active { transform: scale(0.96); }
+
+.topbar-right-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.role-pic-box {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+  border: 1px solid var(--border);
+  background: var(--fill-soft);
+}
+html[data-theme="dark"] .role-pic-box {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.role-pic-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 /* ── Reset ──────────────────────────────────────────────────── */
@@ -251,7 +381,7 @@ button, input, select { font-family: var(--font-sans); }
 }
 
 .auth-form-card {
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 22px;
@@ -307,7 +437,7 @@ button, input, select { font-family: var(--font-sans); }
 .field-input::placeholder { color: var(--ink-3); }
 .field-input:focus,
 .field-select:focus {
-  background: var(--white);
+  background: var(--surface);
   border-color: var(--blue);
   box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.14);
   outline: none;
@@ -382,7 +512,7 @@ button, input, select { font-family: var(--font-sans); }
   transition: background var(--trans-fast), color var(--trans-fast), box-shadow var(--trans-fast);
 }
 .auth-tab-btn.active {
-  background: var(--white);
+  background: var(--surface);
   color: var(--ink);
   font-weight: 700;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
@@ -409,7 +539,7 @@ button, input, select { font-family: var(--font-sans); }
 
 /* ── Dev shortcuts card ─────────────────────────────────────── */
 .dev-shortcuts-card {
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 14px 18px;
@@ -451,7 +581,7 @@ button, input, select { font-family: var(--font-sans); }
 .demo-pill strong { font-weight: 700; color: var(--ink); }
 .demo-pill span { font-size: 0.8rem; color: var(--ink-2); }
 .demo-arrow { color: var(--blue); font-weight: 700; flex-shrink: 0; }
-.demo-pill:hover { background: var(--white); border-color: var(--blue-border, rgba(0,122,255,0.28)); }
+.demo-pill:hover { background: var(--surface); border-color: var(--blue-border, rgba(0,122,255,0.28)); }
 
 .login-footer {
   margin-top: auto;
@@ -504,7 +634,7 @@ button, input, select { font-family: var(--font-sans); }
   align-items: center;
   gap: 5px;
   padding: 7px 13px;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   color: var(--ink);
@@ -528,7 +658,7 @@ button, input, select { font-family: var(--font-sans); }
 .role-chooser-card {
   width: 100%;
   padding: 20px;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
@@ -608,7 +738,7 @@ button, input, select { font-family: var(--font-sans); }
 }
 
 .v2v-navy-banner {
-  background: var(--white);
+  background: var(--surface);
   color: var(--ink-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -747,7 +877,7 @@ button, input, select { font-family: var(--font-sans); }
   display: flex;
   gap: 16px;
   align-items: center;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
@@ -792,7 +922,7 @@ button, input, select { font-family: var(--font-sans); }
   display: flex;
   gap: 13px;
   align-items: flex-start;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
@@ -834,7 +964,7 @@ button, input, select { font-family: var(--font-sans); }
 .sim-btn {
   flex: 1;
   padding: 8px 10px;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-size: 0.8rem;
@@ -875,7 +1005,7 @@ button, input, select { font-family: var(--font-sans); }
 }
 
 .btn-ghost {
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--ink);
@@ -996,7 +1126,7 @@ button, input, select { font-family: var(--font-sans); }
 
 .btn-passed {
   width: 100%;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   color: var(--ink);
   border-radius: var(--radius);
@@ -1049,7 +1179,7 @@ button, input, select { font-family: var(--font-sans); }
 .modal-overlay.active { display: flex; }
 
 .modal-card {
-  background: var(--white);
+  background: var(--surface);
   border-radius: 24px 24px 0 0;
   width: 100%;
   max-width: 520px;
@@ -1109,7 +1239,7 @@ button, input, select { font-family: var(--font-sans); }
   cursor: pointer;
   transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast);
 }
-.compass-btn:hover { background: var(--white); border-color: var(--blue); color: var(--blue); }
+.compass-btn:hover { background: var(--surface); border-color: var(--blue); color: var(--blue); }
 .compass-btn.selected {
   background: var(--blue);
   color: var(--white);
@@ -1266,7 +1396,7 @@ button, input, select { font-family: var(--font-sans); }
 .siren-info-card {
   width: 100%;
   max-width: 440px;
-  background: var(--white);
+  background: var(--surface);
   color: var(--ink);
   border-radius: var(--radius-xl);
   padding: 18px;
@@ -1324,7 +1454,7 @@ button, input, select { font-family: var(--font-sans); }
 .btn-ack {
   width: 100%;
   min-height: 54px;
-  background: var(--white);
+  background: var(--surface);
   color: var(--ink);
   font-size: 1rem;
   font-weight: 700;
@@ -1409,7 +1539,7 @@ button, input, select { font-family: var(--font-sans); }
 }
 .civ-standby-card {
   width: 100%;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-card);
@@ -1530,7 +1660,7 @@ button, input, select { font-family: var(--font-sans); }
   transition: background var(--trans-fast), color var(--trans-fast), box-shadow var(--trans-fast);
 }
 .lang-seg-btn.active {
-  background: var(--white);
+  background: var(--surface);
   color: var(--blue);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
@@ -1551,7 +1681,7 @@ button, input, select { font-family: var(--font-sans); }
 }
 
 .civ-user-card {
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-card);
@@ -1672,7 +1802,7 @@ button, input, select { font-family: var(--font-sans); }
   gap: 14px;
 }
 .civ-alert-details {
-  background: var(--white);
+  background: var(--surface);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
@@ -1716,14 +1846,14 @@ button, input, select { font-family: var(--font-sans); }
 .civ-safety-notice {
   font-size: 0.86rem;
   color: var(--ink-2);
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 12px 15px;
   text-align: center;
 }
 .civ-map-card {
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
@@ -1753,7 +1883,7 @@ button, input, select { font-family: var(--font-sans); }
    MANUAL LOCATION PICKER, CENTER PIN & EXTRAS
    ════════════════════════════════════════════════════════════ */
 .location-setup-panel {
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
@@ -1768,9 +1898,9 @@ button, input, select { font-family: var(--font-sans); }
 .btn-pick-map {
   flex: 1;
   min-width: 180px;
-  background: var(--ink);
-  color: var(--white);
-  border: none;
+  background: var(--ink-btn-bg);
+  color: var(--ink-btn-fg);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 11px 16px;
   font-size: 0.88rem;
@@ -1778,7 +1908,7 @@ button, input, select { font-family: var(--font-sans); }
   cursor: pointer;
   transition: background var(--trans-fast);
 }
-.btn-pick-map:hover { background: #3A3A3C; }
+.btn-pick-map:hover { filter: brightness(1.12); }
 
 .btn-reset-gps {
   background: var(--fill-soft);
@@ -1842,7 +1972,7 @@ button, input, select { font-family: var(--font-sans); }
 .picker-search-item {
   width: 100%;
   text-align: left;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 8px 10px;
@@ -1861,7 +1991,7 @@ button, input, select { font-family: var(--font-sans); }
   border-radius: var(--radius);
 }
 .btn-secondary-xs {
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   padding: 6px 12px;
@@ -1968,9 +2098,9 @@ button, input, select { font-family: var(--font-sans); }
 
 .btn-stop-siren-drawer {
   width: 100%;
-  background: var(--ink);
-  color: var(--white);
-  border: none;
+  background: var(--ink-btn-bg);
+  color: var(--ink-btn-fg);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   font-size: 0.94rem;
   font-weight: 700;
@@ -2105,7 +2235,7 @@ button, input, select { font-family: var(--font-sans); }
 .policy-page { background: var(--canvas); color: var(--ink); min-height: 100dvh; }
 .policy-main { max-width: 780px; margin: 28px auto 48px; padding: 0 16px; }
 .policy-card {
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-card);
@@ -2128,7 +2258,7 @@ button, input, select { font-family: var(--font-sans); }
 
 .driver-main { padding-bottom: 36px; }
 .driver-card {
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 14px 16px;
@@ -2260,7 +2390,7 @@ button, input, select { font-family: var(--font-sans); }
 }
 .driver-stat-pill {
   flex: 1;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 10px 12px;

@@ -9,7 +9,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/clearpath.css?v=20261214a">
+  <link rel="stylesheet" href="/css/clearpath.css?v=20261225d">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('clearpath_theme') || 'light';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body class="policy-page">
 
@@ -22,9 +30,10 @@
       </div>
       <div>
         <div class="header-brand-name">ClearPath</div>
-        <div style="font-size:0.74rem; color:#636366; font-weight:500; margin-top:2px;">V2V Ambulance Alert System</div>
+        <div style="font-size:0.74rem; color:var(--ink-2); font-weight:500; margin-top:2px;">V2V Ambulance Alert System</div>
       </div>
     </div>
+    <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Toggle dark mode">🌙 Dark</button>
     <a href="/" class="btn-end-duty" style="text-decoration:none;">← Back to App</a>
   </header>
 
@@ -64,5 +73,6 @@
     </article>
   </main>
 
+  <script src="/js/ui-extras.js?v=20261225d"></script>
 </body>
 </html>
