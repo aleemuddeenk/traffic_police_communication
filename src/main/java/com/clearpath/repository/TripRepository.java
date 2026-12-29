@@ -12,6 +12,7 @@ import java.util.Optional;
 @Repository
 public interface TripRepository extends JpaRepository<Trip, Long> {
     List<Trip> findByStatusOrderByStartedAtDesc(TripStatus status);
+    List<Trip> findTop12ByStatusNotOrderByCompletedAtDesc(TripStatus status);
     Optional<Trip> findFirstByDriverAndStatusOrderByStartedAtDesc(AmbulanceDriver driver, TripStatus status);
     List<Trip> findByDriverOrderByStartedAtDesc(AmbulanceDriver driver);
 }

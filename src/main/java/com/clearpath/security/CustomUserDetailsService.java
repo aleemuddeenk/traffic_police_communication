@@ -2,8 +2,10 @@ package com.clearpath.security;
 
 import com.clearpath.model.AmbulanceDriver;
 import com.clearpath.model.Civilian;
+import com.clearpath.model.HospitalAccount;
 import com.clearpath.model.Officer;
 import com.clearpath.repository.AmbulanceDriverRepository;
+import com.clearpath.repository.HospitalAccountRepository;
 import com.clearpath.repository.OfficerRepository;
 import com.clearpath.service.CivilianLookupService;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -23,18 +25,22 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     public static final String CIVILIAN_PREFIX = "CIV:";
     public static final String DRIVER_PREFIX = "DRV:";
+    public static final String HOSPITAL_PREFIX = "HOSP:";
 
     private final OfficerRepository officerRepository;
     private final AmbulanceDriverRepository driverRepository;
+    private final HospitalAccountRepository hospitalRepository;
     private final CivilianLookupService civilianLookupService;
 
     public CustomUserDetailsService(
             OfficerRepository officerRepository,
             AmbulanceDriverRepository driverRepository,
+            HospitalAccountRepository hospitalRepository,
             CivilianLookupService civilianLookupService
     ) {
         this.officerRepository = officerRepository;
         this.driverRepository = driverRepository;
+        this.hospitalRepository = hospitalRepository;
         this.civilianLookupService = civilianLookupService;
     }
 
@@ -64,6 +70,18 @@ public class CustomUserDetailsService implements UserDetailsService {
                             new SimpleGrantedAuthority("AMBULANCE"),
                             new SimpleGrantedAuthority("ROLE_DRIVER"),
                             new SimpleGrantedAuthority("DRIVER")
+                    )
+            );
+        } else if (username.startsWith(HOSPITAL_PREFIX)) {
+            String key = username.substring(HOSPITAL_PREFIX.length());
+            HospitalAccount hospital = hospitalRepository.findByHospitalCodeIgnoreCase(key)
+                    .orElseThrow(() -> new UsernameNotFoundException("Hospital account not found: " + key));
+            return new User(
+                    HOSPITAL_PREFIX + hospital.getHospitalCode(),
+                    hospital.getPasswordHash(),
+                    List.of(
+                            new SimpleGrantedAuthority("ROLE_HOSPITAL"),
+                            new SimpleGrantedAuthority("HOSPITAL")
                     )
             );
         } else {

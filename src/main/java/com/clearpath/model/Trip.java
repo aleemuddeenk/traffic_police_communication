@@ -103,6 +103,18 @@ public class Trip {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    @Column(name = "er_acknowledged", nullable = false)
+    private boolean erAcknowledged = false;
+
+    @Column(name = "er_ack_by", length = 255)
+    private String erAckBy;
+
+    @Column(name = "er_ack_at")
+    private Instant erAckAt;
+
+    @Column(name = "er_bay_note", length = 255)
+    private String erBayNote;
+
     public Trip() {}
 
     public Long getId() { return id; }
@@ -191,4 +203,16 @@ public class Trip {
 
     public Instant getCompletedAt() { return completedAt; }
     public void setCompletedAt(Instant completedAt) { this.completedAt = completedAt; }
+
+    public boolean isErAcknowledged() { return erAcknowledged; }
+    public void setErAcknowledged(boolean erAcknowledged) { this.erAcknowledged = erAcknowledged; }
+
+    public String getErAckBy() { return erAckBy; }
+    public void setErAckBy(String erAckBy) { this.erAckBy = erAckBy; }
+
+    public Instant getErAckAt() { return erAckAt; }
+    public void setErAckAt(Instant erAckAt) { this.erAckAt = erAckAt; }
+
+    public String getErBayNote() { return erBayNote; }
+    public void setErBayNote(String erBayNote) { this.erBayNote = erBayNote; }
 }

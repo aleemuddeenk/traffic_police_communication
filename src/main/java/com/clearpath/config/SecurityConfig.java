@@ -60,6 +60,8 @@ public class SecurityConfig {
                 .requestMatchers("/ws/**", "/ws-direct/**").permitAll()
                 // Ambulance Driver trip creation & live GPS streaming restricted strictly to Ambulance Drivers
                 .requestMatchers("/api/trips/start", "/api/trips/*/location", "/api/trips/*/complete", "/api/trips/*/cancel").hasAnyRole("AMBULANCE", "DRIVER")
+                // Hospital ER Console endpoints strictly restricted to authenticated Hospitals
+                .requestMatchers("/api/hospital/**").hasAnyRole("HOSPITAL")
                 // Ambulance reporting, editing, and alert dispatch strictly restricted to Police
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/alerts/**", "/api/ambulance/**").hasAnyRole("OFFICER", "POLICE")
                 .requestMatchers("/api/duty/**", "/api/location/confirm").hasAnyRole("OFFICER", "POLICE")

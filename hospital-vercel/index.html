@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClearPath ER — Hospital Emergency Reception Console</title>
+  <meta name="description" content="Hospital Emergency Reception Console for incoming ClearPath ambulances, live ETA, and private patient clinical details.">
+  <meta name="theme-color" content="#0B3B9E">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('clearpath_hosp_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- SCREEN 1: HOSPITAL ER LOGIN -->
+  <section id="hospLoginScreen" class="login-shell">
+    <div class="login-card">
+      <div class="login-topbar">
+        <div class="brand-wrap">
+          <img src="/favicon.svg" alt="ClearPath Logo" class="brand-icon">
+          <div>
+            <div class="brand-name">ClearPath ER</div>
+            <div class="brand-sub">Hospital Trauma &amp; Reception Portal</div>
+          </div>
+        </div>
+        <button type="button" class="pill-btn" data-theme-toggle>☀️ Light</button>
+      </div>
+
+      <h1 class="login-title">Hospital ER Login</h1>
+      <p class="login-desc">Receive live ambulance ETAs, routes, and confidential patient triage cards from the shared ClearPath backend.</p>
+
+      <div id="hospLoginError" class="alert-error" hidden></div>
+
+      <form id="hospLoginForm" onsubmit="return false;">
+        <div class="field">
+          <label for="hospCodeInput">Hospital ER Code</label>
+          <input type="text" id="hospCodeInput" value="HOSP-101" placeholder="e.g. HOSP-101" required autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="hospPassInput">Password</label>
+          <input type="password" id="hospPassInput" value="password123" placeholder="Enter password" required autocomplete="current-password">
+        </div>
+        <button type="submit" id="hospLoginBtn" class="btn-primary">Enter ER Console →</button>
+      </form>
+
+      <div class="demo-box">
+        <div class="demo-title">⚡ Quick Demo Hospitals</div>
+        <div class="demo-list">
+          <button type="button" class="demo-item" data-code="HOSP-101"><strong>HOSP-101</strong><span>Apollo Speciality Hospitals Trichy</span></button>
+          <button type="button" class="demo-item" data-code="HOSP-102"><strong>HOSP-102</strong><span>Kauvery Hospital Trichy</span></button>
+          <button type="button" class="demo-item" data-code="HOSP-103"><strong>HOSP-103</strong><span>SRMC Medical Centre, Chennai</span></button>
+          <button type="button" class="demo-item" data-code="HOSP-104"><strong>HOSP-104</strong><span>Central Command (All Hospitals)</span></button>
+        </div>
+      </div>
+
+      <div class="backend-note">
+        Connected backend: <code id="backendLabel">https://clearpath-m8dk.onrender.com</code>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 2: LIVE HOSPITAL ER CONSOLE -->
+  <section id="hospDashScreen" class="dash-shell" style="display:none;">
+    <header class="app-header">
+      <div class="brand-wrap">
+        <img src="/favicon.svg" alt="ClearPath" class="brand-icon-sm">
+        <div>
+          <div class="header-title" id="hospNameHeader">Hospital ER Console</div>
+          <div class="header-sub" id="hospCodeHeader">HOSP-101 · Confidential Trauma Feed</div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div id="wsStatusBadge" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="wsStatusText">Connecting…</span>
+        </div>
+
+        <div class="scope-switch" role="group" aria-label="Hospital filter scope">
+          <button type="button" id="scopeAllBtn" class="scope-btn active">All Incoming</button>
+          <button type="button" id="scopeMineBtn" class="scope-btn">My Hospital</button>
+        </div>
+
+        <button type="button" id="soundToggleBtn" class="pill-btn">🔊 Sound On</button>
+        <button type="button" class="pill-btn" data-theme-toggle>☀️ Light</button>
+        <button type="button" id="hospLogoutBtn" class="pill-btn btn-danger-soft">Logout</button>
+      </div>
+    </header>
+
+    <main class="dash-main">
+      <!-- KPI Strip -->
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Active Incoming</div>
+          <div class="kpi-val" id="kpiIncoming">0</div>
+        </div>
+        <div class="kpi-card kpi-crit">
+          <div class="kpi-label">Critical Severity</div>
+          <div class="kpi-val" id="kpiCritical">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Closest ETA</div>
+          <div class="kpi-val" id="kpiEta">—</div>
+        </div>
+        <div class="kpi-card kpi-ok">
+          <div class="kpi-label">ER Bays Confirmed</div>
+          <div class="kpi-val" id="kpiReady">0</div>
+        </div>
+      </section>
+
+      <!-- Main Split: Incoming Patient Triage Queue + Live Tracking Map -->
+      <section class="command-grid">
+        <div class="panel-card">
+          <div class="panel-head">
+            <div class="panel-tabs">
+              <button type="button" id="tabActiveBtn" class="tab-btn active">🚑 Incoming (<span id="tabActiveCount">0</span>)</button>
+              <button type="button" id="tabRecentBtn" class="tab-btn">📋 Recent Arrivals</button>
+            </div>
+            <button type="button" id="refreshTripsBtn" class="pill-btn">↻ Refresh</button>
+          </div>
+          <div id="tripsContainer" class="trips-list">
+            <div class="empty-state">No active ambulances en route right now. Waiting for live dispatch…</div>
+          </div>
+        </div>
+
+        <div class="panel-card map-panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Live Ambulance &amp; Smart Signal Map</div>
+              <div class="panel-sub" id="mapSubLabel">Real-time route corridor + J1–J5 traffic light status</div>
+            </div>
+            <div id="junctionStrip" class="junction-badges"></div>
+          </div>
+          <div id="erMap" class="er-map"></div>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <!-- Custom Logout / Alert Dialog -->
+  <div id="erDialogOverlay" class="dialog-overlay" role="dialog" aria-modal="true">
+    <div class="dialog-card">
+      <h3 id="erDialogTitle" class="dialog-title">Log out?</h3>
+      <p id="erDialogMsg" class="dialog-msg">Are you sure you want to log out of the Hospital ER Console?</p>
+      <div class="dialog-actions">
+        <button type="button" id="erDialogCancelBtn" class="pill-btn">Cancel</button>
+        <button type="button" id="erDialogConfirmBtn" class="btn-danger">Log out</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="erToast" class="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+  <script src="/config.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

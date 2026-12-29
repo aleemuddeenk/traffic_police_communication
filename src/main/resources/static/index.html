@@ -30,7 +30,7 @@
       } catch (e) {}
     })();
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v39') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v40') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -1146,6 +1146,10 @@
         <div class="driver-stat-pill">🚗 <strong id="driverCiviliansNotified">0</strong> Civilians ahead</div>
       </div>
 
+      <div id="driverErStatusBanner" class="driver-card" style="display:none;background:var(--green-soft);border-color:var(--green-border);padding:10px 14px;margin-bottom:10px;">
+        <div style="font-size:0.84rem;font-weight:800;color:var(--green-ink);" id="driverErStatusText">🏥 Hospital ER Ready</div>
+      </div>
+
       <div class="driver-card" style="margin-bottom:10px;">
         <div class="driver-card-title" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
           <span>🚦 Smart Traffic Signal (J1 · 1 km – 50 m)</span>
@@ -1196,6 +1200,6 @@
   <script src="/js/login-canvas.js?v=20261214a"></script>
   <script src="/js/ui-extras.js?v=20261225d"></script>
   <script src="/js/civilian-app.js?v=20261225b"></script>
-  <script src="/js/driver-app.js?v=20261225c"></script>
+  <script src="/js/driver-app.js?v=20261229a"></script>
 </body>
 </html>

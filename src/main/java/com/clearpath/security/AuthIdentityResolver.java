@@ -47,6 +47,8 @@ public class AuthIdentityResolver {
                 usernameKey = CustomUserDetailsService.CIVILIAN_PREFIX + subject;
             } else if ("ROLE_AMBULANCE".equals(role) || "ROLE_DRIVER".equals(role)) {
                 usernameKey = CustomUserDetailsService.DRIVER_PREFIX + subject;
+            } else if ("ROLE_HOSPITAL".equals(role) || "HOSPITAL".equals(role)) {
+                usernameKey = CustomUserDetailsService.HOSPITAL_PREFIX + subject;
             } else {
                 usernameKey = subject;
             }

@@ -365,6 +365,7 @@
       }
       simStepCursor = 0;
       activateLiveTripView(data);
+      subscribeDriverTripUpdates(data.tripId);
       startLiveDriverTelemetry();
     } catch (e) {
       if (typeof showToast === 'function') showToast('Unable to start trip. Check connection.');
@@ -397,6 +398,17 @@
     setTxt('driverLiveEta', `ETA ~${etaMin} min`);
     setTxt('driverOfficersNotified', String(trip.officersNotified || 0));
     setTxt('driverCiviliansNotified', String(trip.civiliansNotified || 0));
+
+    const erBanner = document.getElementById('driverErStatusBanner');
+    const erText = document.getElementById('driverErStatusText');
+    if (erBanner && erText) {
+      if (trip.erAcknowledged) {
+        erBanner.style.display = 'block';
+        erText.textContent = `🏥 ${trip.erAckBy || 'Hospital ER'} Confirmed: ${trip.erBayNote || 'Trauma Bay Ready'}`;
+      } else {
+        erBanner.style.display = 'none';
+      }
+    }
   }
 
   function renderDriverMap(trip) {
@@ -512,7 +524,29 @@
           }
         } catch (e) {}
       });
+      if (activeTrip && activeTrip.tripId) {
+        subscribeDriverTripUpdates(activeTrip.tripId);
+      }
     }, () => {});
+  }
+
+  let driverTripSub = null;
+  function subscribeDriverTripUpdates(tripId) {
+    if (!driverStomp || !driverStomp.connected || !tripId) return;
+    if (driverTripSub) { try { driverTripSub.unsubscribe(); } catch (e) {} driverTripSub = null; }
+    driverTripSub = driverStomp.subscribe('/topic/trips/' + tripId, msg => {
+      try {
+        const data = JSON.parse(msg.body);
+        if (data && data.tripId === tripId && activeTrip) {
+          const prevEr = activeTrip.erAcknowledged;
+          activeTrip = data;
+          updateLiveTripDom(data);
+          if (!prevEr && data.erAcknowledged && typeof showToast === 'function') {
+            showToast(`🏥 ${data.erAckBy || 'Hospital ER'}: ${data.erBayNote || 'Trauma Bay Ready'}`);
+          }
+        }
+      } catch (e) {}
+    });
   }
 
   function startLiveDriverTelemetry() {

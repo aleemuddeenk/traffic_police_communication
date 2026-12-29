@@ -130,7 +130,9 @@ public class TripService {
         List<Map<String, Object>> triggeredJunctions = junctionService.evaluateJunctionsForAmbulance(
                 saved.getId(), forwardSlice, originLat, originLon);
 
-        return toDriverTripDto(saved, routeCoords, summary, triggeredJunctions);
+        Map<String, Object> dto = toDriverTripDto(saved, routeCoords, summary, triggeredJunctions);
+        messagingTemplate.convertAndSend("/topic/hospital/trips", dto);
+        return dto;
     }
 
     @Transactional
@@ -184,6 +186,7 @@ public class TripService {
 
         Map<String, Object> dto = toDriverTripDto(saved, routeCoords, summary, triggeredJunctions);
         messagingTemplate.convertAndSend("/topic/trips/" + saved.getId(), dto);
+        messagingTemplate.convertAndSend("/topic/hospital/trips", dto);
         return dto;
     }
 
@@ -214,13 +217,56 @@ public class TripService {
      * Hospital / Police read view of all active ambulance trips (includes severity & route; hides full patient info from Civilians).
      */
     public List<Map<String, Object>> listActiveTrips() {
+        return listActiveTripsForHospital(null);
+    }
+
+    public List<Map<String, Object>> listActiveTripsForHospital(String hospitalFilter) {
+        String normFilter = hospitalFilter != null ? hospitalFilter.trim().toLowerCase(Locale.ROOT) : "";
         return tripRepository.findByStatusOrderByStartedAtDesc(TripStatus.ACTIVE).stream()
+                .filter(t -> normFilter.isBlank() || matchesHospitalFilter(t.getHospitalName(), normFilter))
                 .map(t -> toDriverTripDto(t, parseRouteCoords(t.getRouteCoordsJson()),
                         new DispatchSummary(
                                 notifiedOfficersByTrip.getOrDefault(t.getId(), Collections.emptySet()).size(),
                                 notifiedCiviliansByTrip.getOrDefault(t.getId(), Collections.emptySet()).size()
                         ), Collections.emptyList()))
                 .toList();
+    }
+
+    public List<Map<String, Object>> listRecentCompletedTripsForHospital(String hospitalFilter) {
+        String normFilter = hospitalFilter != null ? hospitalFilter.trim().toLowerCase(Locale.ROOT) : "";
+        return tripRepository.findTop12ByStatusNotOrderByCompletedAtDesc(TripStatus.ACTIVE).stream()
+                .filter(t -> normFilter.isBlank() || matchesHospitalFilter(t.getHospitalName(), normFilter))
+                .map(t -> toDriverTripDto(t, Collections.emptyList(), new DispatchSummary(0, 0), Collections.emptyList()))
+                .toList();
+    }
+
+    @Transactional
+    public Map<String, Object> acknowledgeHospitalEr(Long tripId, String hospitalName, String bayNote) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new IllegalArgumentException("Trip not found: " + tripId));
+        trip.setErAcknowledged(true);
+        trip.setErAckBy(hospitalName);
+        trip.setErAckAt(Instant.now());
+        trip.setErBayNote(bayNote);
+        Trip saved = tripRepository.save(trip);
+
+        Map<String, Object> dto = toDriverTripDto(saved, parseRouteCoords(saved.getRouteCoordsJson()),
+                new DispatchSummary(
+                        notifiedOfficersByTrip.getOrDefault(saved.getId(), Collections.emptySet()).size(),
+                        notifiedCiviliansByTrip.getOrDefault(saved.getId(), Collections.emptySet()).size()
+                ), Collections.emptyList());
+        messagingTemplate.convertAndSend("/topic/trips/" + saved.getId(), dto);
+        messagingTemplate.convertAndSend("/topic/hospital/trips", dto);
+        return dto;
+    }
+
+    private boolean matchesHospitalFilter(String tripHospital, String normFilter) {
+        if (tripHospital == null) return false;
+        String lower = tripHospital.trim().toLowerCase(Locale.ROOT);
+        if (lower.contains(normFilter) || normFilter.contains(lower)) return true;
+        // Match primary hospital keyword (e.g. "apollo", "kauvery", "srmc")
+        String firstWord = normFilter.split("\\s+")[0];
+        return firstWord.length() >= 4 && lower.contains(firstWord);
     }
 
     /**
@@ -396,6 +442,7 @@ public class TripService {
         }
         messagingTemplate.convertAndSend("/topic/alerts/global", clearedPayload);
         messagingTemplate.convertAndSend("/topic/trips/" + saved.getId(), clearedPayload);
+        messagingTemplate.convertAndSend("/topic/hospital/trips", clearedPayload);
         return saved;
     }
 
@@ -557,6 +604,7 @@ public class TripService {
         dto.put("status", trip.getStatus().name());
         dto.put("driverId", trip.getDriver().getDriverId());
         dto.put("driverName", trip.getDriver().getName());
+        dto.put("driverPhone", trip.getDriver().getPhone());
         dto.put("ambulanceType", trip.getAmbulanceType());
         dto.put("ambulancePlate", trip.getAmbulancePlate());
         dto.put("originRoadName", trip.getOriginRoadName());
@@ -581,6 +629,10 @@ public class TripService {
         dto.put("startedAt", trip.getStartedAt());
         dto.put("lastLocationAt", trip.getLastLocationAt());
         dto.put("completedAt", trip.getCompletedAt());
+        dto.put("erAcknowledged", trip.isErAcknowledged());
+        dto.put("erAckBy", trip.getErAckBy());
+        dto.put("erAckAt", trip.getErAckAt());
+        dto.put("erBayNote", trip.getErBayNote());
 
         // Patient summary is returned ONLY to Driver/Hospital endpoints, never to Civilians
         Map<String, Object> patient = new LinkedHashMap<>();
