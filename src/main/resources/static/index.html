@@ -30,7 +30,7 @@
       } catch (e) {}
     })();
     if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v40') caches.delete(k); }));
+      caches.keys().then(keys => keys.forEach(k => { if (k !== 'clearpath-v41') caches.delete(k); }));
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.update(); });
@@ -78,7 +78,6 @@
       </div>
 
       <h1 class="login-heading" style="margin-top:8px;">Choose your role</h1>
-      <p class="login-subtext">Select how you'll use ClearPath on the road. Permissions are verified securely per account.</p>
 
       <div class="role-chooser-grid role-chooser-stack">
         <button type="button" class="role-chooser-card" id="choosePoliceBtn" onclick="showPoliceLogin()">
@@ -91,7 +90,6 @@
                 <span class="role-chooser-label">Traffic Police</span>
                 <span class="role-badge role-badge-blue">Dispatch</span>
               </div>
-              <div class="role-chooser-desc">Spot ambulances, set direction, and notify police up to 2 km and civilians up to 1 km ahead.</div>
             </div>
             <div class="role-chevron" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
@@ -111,7 +109,6 @@
                 <span class="role-chooser-label">Civilian</span>
                 <span class="role-badge role-badge-red">Alerts</span>
               </div>
-              <div class="role-chooser-desc">Share your live location quietly and receive instant alerts when an ambulance approaches.</div>
             </div>
             <div class="role-chevron" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
@@ -131,7 +128,6 @@
                 <span class="role-chooser-label">Ambulance Driver</span>
                 <span class="role-badge role-badge-green">Live Trip</span>
               </div>
-              <div class="role-chooser-desc">Pick destination hospital, stream live GPS corridor alerts, and auto-trigger smart traffic lights.</div>
             </div>
             <div class="role-chevron" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
@@ -140,19 +136,6 @@
             </div>
           </div>
         </button>
-      </div>
-
-      <div class="v2v-navy-banner">
-        <div class="v2v-navy-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/>
-            <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/>
-            <circle cx="12" cy="12" r="2"/>
-            <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/>
-            <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>
-          </svg>
-        </div>
-        <div class="v2v-navy-text">Alerts reach police up to 2 km and civilians up to 1 km ahead using smartphone GPS.</div>
       </div>
 
       <footer class="login-footer">
@@ -165,10 +148,6 @@
     <!-- Right pane: Clean live corridor preview -->
     <div class="login-pane-map" aria-hidden="true">
       <canvas id="loginMapCanvas" class="login-map-canvas"></canvas>
-      <div class="login-map-caption">
-        <div class="login-map-caption-title">Forward Corridor Alert</div>
-        <div class="login-map-caption-desc">Notifies police up to 2 km and civilians up to 1 km ahead along the active route.</div>
-      </div>
     </div>
   </div>
 
@@ -195,7 +174,6 @@
       </div>
 
       <h1 class="login-heading" style="margin-top:24px;">Officer login</h1>
-      <p class="login-subtext">Authorised personnel only. Enter department credentials to access dispatch.</p>
 
       <div id="loginErrorMsg" class="login-error" role="alert" hidden></div>
 
@@ -224,7 +202,6 @@
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <div id="devSelector" class="dev-selector" hidden>
-          <p class="dev-note">Select a seeded officer profile to prefill credentials.</p>
           <div class="demo-pills">
             <button type="button" class="demo-pill" onclick="fillCredentials('POLICE-101', 'Inspector Rajesh Kumar (Poonamallee)')">
               <div><strong>POLICE-101</strong> <span>— Insp. Rajesh Kumar — Poonamallee</span></div>
@@ -284,17 +261,6 @@
           <div class="profile-station" id="profileStation">Central Traffic Division</div>
         </div>
       </section>
-
-      <!-- Location permission explanation -->
-      <div id="locationPermissionCard" class="permission-card">
-        <div class="permission-card-icon" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#007AFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 1 7 7c0 5.25-7 13-7 13S5 14.25 5 9a7 7 0 0 1 7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
-        </div>
-        <div>
-          <div class="permission-card-title">Location access needed</div>
-          <div class="permission-card-body">ClearPath asks for GPS permission when you start duty, then lets you fine-tune your exact patrol spot on the map.</div>
-        </div>
-      </div>
 
       <!-- Police Post Location Setup -->
       <div class="location-setup-panel">
@@ -453,10 +419,6 @@
       </div>
 
       <div class="modal-body">
-        <p class="modal-instruction">
-          Which direction is the ambulance travelling? Police within 2 km and civilians within 1 km ahead will be alerted.
-        </p>
-
         <!-- Visual compass dial -->
         <fieldset class="compass-fieldset" aria-label="Ambulance heading direction">
           <legend class="field-label">Select corridor direction</legend>
@@ -524,10 +486,6 @@
       </div>
 
       <div class="modal-body" style="padding: 12px 16px;">
-        <p class="modal-instruction" style="margin-bottom: 8px;">
-          Search any place/road or tap the map (or drag the blue pin) to set your patrol post.
-        </p>
-
         <div class="picker-search-row">
           <input type="text" id="pickerSearchInput" class="field-input picker-search-input" placeholder="Search area or road (e.g. OMR, Guindy, Porur)">
           <button type="button" id="pickerSearchBtn" class="picker-search-btn">Search</button>
@@ -663,7 +621,6 @@
       </div>
 
       <h1 class="login-heading" style="margin-top:24px;">Civilian access</h1>
-      <p class="login-subtext">Sign in with your password, create a new account verified via Resend email, or reset your password.</p>
 
       <div id="civLoginErrorMsg" class="login-error" role="alert" hidden></div>
       <div id="civLoginSuccessMsg" class="login-success" role="status" hidden></div>
@@ -790,8 +747,6 @@
         </div>
       </div>
 
-      <div class="civ-login-note">No vehicle hardware required — GPS permission requested on next screen.</div>
-
       <footer class="login-footer" style="justify-content:center;">
         <a href="/privacy.html" class="footer-link">Privacy policy</a>
         <span aria-hidden="true">·</span>
@@ -801,10 +756,6 @@
 
     <div class="login-pane-map" aria-hidden="true">
       <canvas id="civLoginMapCanvas" class="login-map-canvas"></canvas>
-      <div class="login-map-caption">
-        <div class="login-map-caption-title">Real-Time Proximity</div>
-        <div class="login-map-caption-desc">Receive instant alerts whenever an ambulance approaches along your route.</div>
-      </div>
     </div>
   </div>
 
@@ -976,7 +927,6 @@
       </div>
 
       <h1 class="login-heading" style="margin-top:24px;">Ambulance Driver login</h1>
-      <p class="login-subtext">Start a live hospital corridor trip so vehicles and smart traffic signals clear ahead automatically.</p>
 
       <div id="driverLoginErrorMsg" class="login-error" role="alert" hidden></div>
 
@@ -1083,7 +1033,7 @@
       </div>
 
       <div class="driver-card">
-        <div class="driver-card-title">3. Patient Details <span class="driver-privacy-tag">🔒 Hospital-only · Hidden from civilians</span></div>
+        <div class="driver-card-title">3. Patient Details <span class="driver-privacy-tag">🔒 Hospital-only</span></div>
         <div class="driver-severity-row" role="group" aria-label="Patient severity">
           <button type="button" class="driver-sev-btn active" data-sev="CRITICAL" onclick="setDriverSeverity('CRITICAL')">🔴 CRITICAL</button>
           <button type="button" class="driver-sev-btn" data-sev="SERIOUS" onclick="setDriverSeverity('SERIOUS')">🟠 SERIOUS</button>

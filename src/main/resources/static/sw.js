@@ -1,8 +1,8 @@
-// ClearPath Service Worker v40
-const CACHE_NAME = 'clearpath-v40';
+// ClearPath Service Worker v41
+const CACHE_NAME = 'clearpath-v41';
 const ASSETS_TO_CACHE = [
   '/',
-  '/index.html?v=20261229a',
+  '/index.html?v=20261231a',
   '/privacy.html',
   '/terms.html',
   '/css/clearpath.css?v=20261225e',
