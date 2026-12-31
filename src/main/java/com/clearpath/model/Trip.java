@@ -103,8 +103,8 @@ public class Trip {
     @Column(name = "completed_at")
     private Instant completedAt;
 
-    @Column(name = "er_acknowledged", nullable = false)
-    private boolean erAcknowledged = false;
+    @Column(name = "er_acknowledged")
+    private Boolean erAcknowledged = false;
 
     @Column(name = "er_ack_by", length = 255)
     private String erAckBy;
@@ -204,7 +204,7 @@ public class Trip {
     public Instant getCompletedAt() { return completedAt; }
     public void setCompletedAt(Instant completedAt) { this.completedAt = completedAt; }
 
-    public boolean isErAcknowledged() { return erAcknowledged; }
+    public boolean isErAcknowledged() { return Boolean.TRUE.equals(erAcknowledged); }
     public void setErAcknowledged(boolean erAcknowledged) { this.erAcknowledged = erAcknowledged; }
 
     public String getErAckBy() { return erAckBy; }

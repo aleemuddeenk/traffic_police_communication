@@ -127,7 +127,8 @@
     localStorage.removeItem(PROFILE_KEY);
   }
 
-  async function handleLogin() {
+  async function handleLogin(e) {
+    if (e && e.preventDefault) e.preventDefault();
     const errEl = $('hospLoginError');
     errEl.hidden = true;
     const hospitalCode = ($('hospCodeInput').value || '').trim().toUpperCase();
@@ -206,10 +207,13 @@
         headers: { 'Authorization': 'Bearer ' + token }
       });
       if (res.status === 401 || res.status === 403) {
-        performLogout();
+        performLogout(`Session rejected by server (HTTP ${res.status}). Please sign in again.`);
         return;
       }
-      if (!res.ok) return;
+      if (!res.ok) {
+        showToast(`Failed to load ER trips (HTTP ${res.status})`);
+        return;
+      }
       const list = await res.json();
       tripsCache = Array.isArray(list) ? list : [];
 
@@ -423,23 +427,29 @@
   }
 
   function connectWebSocket() {
-    if (stompClient && stompClient.connected) return;
+    if (!token || (stompClient && stompClient.connected)) return;
     if (!window.SockJS || !window.Stomp) return;
     const badge = $('wsStatusBadge');
     const txt = $('wsStatusText');
     const socket = new SockJS(API_BASE + '/ws');
-    stompClient = Stomp.over(socket);
-    stompClient.debug = null;
-    stompClient.connect({ 'Authorization': 'Bearer ' + token }, () => {
+    const client = Stomp.over(socket);
+    client.debug = null;
+    stompClient = client;
+    client.connect({ 'Authorization': 'Bearer ' + token }, () => {
+      if (!token || stompClient !== client) {
+        try { client.disconnect(); } catch (e) {}
+        return;
+      }
       if (badge) badge.classList.add('live');
       if (txt) txt.textContent = 'LIVE WS';
-      stompClient.subscribe('/topic/hospital/trips', () => {
+      client.subscribe('/topic/hospital/trips', () => {
         fetchTrips();
       });
-      stompClient.subscribe('/topic/junctions/all', () => {
+      client.subscribe('/topic/junctions/all', () => {
         fetchJunctions();
       });
     }, () => {
+      if (stompClient !== client) return;
       if (badge) badge.classList.remove('live');
       if (txt) txt.textContent = 'POLLING';
     });
@@ -454,7 +464,7 @@
     };
   }
 
-  function performLogout() {
+  function performLogout(errorMessage) {
     clearInterval(pollTimer);
     if (stompClient) { try { stompClient.disconnect(); } catch (e) {} stompClient = null; }
     if (erMap) { try { erMap.remove(); } catch (e) {} erMap = null; }
@@ -465,5 +475,14 @@
     localStorage.removeItem(PROFILE_KEY);
     $('hospDashScreen').style.display = 'none';
     $('hospLoginScreen').style.display = '';
+    const errEl = $('hospLoginError');
+    if (errEl) {
+      if (errorMessage) {
+        errEl.textContent = errorMessage;
+        errEl.hidden = false;
+      } else {
+        errEl.hidden = true;
+      }
+    }
   }
 })();

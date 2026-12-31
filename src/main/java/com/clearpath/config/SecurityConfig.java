@@ -52,8 +52,8 @@ public class SecurityConfig {
                     "/favicon.ico",
                     "/favicon.svg"
                 ).permitAll()
-                // Public auth & health endpoints (police + civilian OTP + driver + keep-warm ping)
-                .requestMatchers("/api/auth/**", "/api/health").permitAll()
+                // Public auth, health & error endpoints (police + civilian OTP + driver + keep-warm ping)
+                .requestMatchers("/api/auth/**", "/api/health", "/error").permitAll()
                 // Public hospital directory search & ESP32 Junction polling endpoints
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/junctions/**", "/api/trips/hospitals").permitAll()
                 // WebSocket connection handshakes
